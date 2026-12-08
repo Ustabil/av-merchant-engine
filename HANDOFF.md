@@ -50,3 +50,5 @@ Technical development history: AV – Foundry Mechanics (M-017 through M-022), h
 ## Repository work — 2026-12-08
 
 The DM has now explicitly requested a standalone module and GitHub setup. Original files are preserved in baseline commit `05b1c0a`. The first module is a compatibility port with generated exports of unchanged macro bodies, a GM settings menu/API, dependency manifest, tests and ZIP packaging. See README.md and docs/AUDIT.md. Bulk apply is absent in the inspected source and remains deferred. No world writes, migration, live tests or verified compatibility claims have been made. GitHub destination: `Ustabil/av-merchant-engine`. The DM subsequently authorized public hosting and updated AGENTS.md. Google Drive design history has not been updated.
+
+Public upload completed via the user's existing SSH authentication. GitHub Actions run 48080261549 passed and published experimental v0.1.0. Public manifest and ZIP download were verified. GitHub connector writes returned 403; local Git uses SSH origin instead. Next step is the DM's disposable-world startup/cancellation test in docs/TESTING.md.
