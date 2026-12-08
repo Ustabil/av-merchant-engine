@@ -43,7 +43,7 @@ The merchant loader, pool-manager loader and registry-manager locator have subtl
 
 1. Live-check the new workspace with the DM, then improve its usability based on feedback.
 2. Live-check bulk Restock on two correctly initialized test merchants, then follow with one failure/stale test at a time.
-3. Add persistent operation history before scheduling and economy changes.
+3. Live-check persistent operation history before considering scheduling and economy changes.
 
 ## Foundry replacement operator
 
@@ -100,4 +100,20 @@ Preparation errors remain visible and disable Apply for the entire selection; us
 
 A Token Controls store-icon button uses the official v14 `getSceneControlButtons` hook (`controls.tokens.tools`, `button: true`, `onChange`). This is a stable extension point documented at https://foundryvtt.com/api/v14/functions/hookEvents.getSceneControlButtons.html and https://foundryvtt.com/api/v14/interfaces/foundry.SceneControlTool.html. A button in Actors would be contextually reasonable, but would require targeting directory HTML; the native scene tool avoids that DOM dependency. There is no extra canvas layer and the current tool is not switched by clicking a button tool. No selection or inventory mutation is performed.
 
-The launcher is GM-only, appended after existing tools, idempotent on repeated builds, and reports startup errors through the existing notification path. It opens the same singleton as Settings or `api.open()`. Missing token controls are a no-op; Settings remains the no-scene route. The manifest's verified build is 14.370, with generation 14 bounds. This expresses compatibility with the DM-reported tested environment, not exhaustive testing of all v14 builds/features. Native launcher placement/clicking still needs the DM's check.
+The launcher is GM-only, appended after existing tools, idempotent on repeated builds, and reports startup errors through the existing notification path. It opens the same singleton as Settings or `api.open()`. Missing token controls are a no-op; Settings remains the no-scene route. The manifest's verified build is 14.371, with generation 14 bounds. This expresses compatibility with the DM-reported tested environment, not exhaustive testing of all v14 builds/features. Native launcher placement/clicking still needs the DM's check.
+
+
+## Persistent operation history
+
+`scripts/domain/operation-history.js` wraps workspace Apply without moving planning or execution into the UI. `scripts/storage/history-store.js` persists one page per attempt in the GM-only `AV – Operation History` journal using `world.avMerchantHistoryV1` and `world.avMerchantOperationV1` schema-1 flags. Existing merchant/catalog schemas are unchanged; no migration or backfill runs. Separate pages avoid a shared array lost-update problem. Duplicate journals/IDs, invalid records or shared ownership fail explicitly; permissions are never repaired automatically.
+
+An initial running record must persist before requested changes begin. The original command then performs its own stale/source/protection checks. Optional synchronous executor callbacks collect verified create/update/delete events without inserting awaited history writes between execution phases. One bulk attempt records all merchant rows. Finalization preserves the actual command result even if the log save fails, warns visibly and retains a local result until reload. A crash can leave a running record, displayed as unfinished rather than completed. No automatic replay or rollback occurs.
+
+Records contain slim planned/confirmed changes, identifiers, timestamps, outcomes and observed before/after inventory or metadata differences, not compendium bodies or whole actor snapshots. Observed differences may include concurrent client activity and are labeled accordingly. Generic metadata command failures are conservatively possibly partial. Only explicit workspace Apply attempts are logged; previews, cancellation, exports and legacy macro/dialog calls are not. History reads create nothing, and the UI offers no edit/delete/retry/undo. There is no automatic pruning.
+
+Foundry contracts checked against the v14 JournalEntry, JournalEntryPage and randomID documentation:
+- https://foundryvtt.com/api/v14/classes/foundry.documents.JournalEntry.html
+- https://foundryvtt.com/api/v14/classes/foundry.documents.JournalEntryPage.html
+- https://foundryvtt.com/api/v14/functions/foundry.utils.randomID.html
+
+Document persistence and page ownership are covered by mocks, pending the DM's live check. This does not add a multi-client transaction lock.

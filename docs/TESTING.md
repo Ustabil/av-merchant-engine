@@ -20,9 +20,9 @@ The DM approved the complete workspace import test after v0.2.3: stage an unregi
 
 The DM gave positive feedback on v0.3.0; exact bulk result counters and failure-case live results were not separately supplied.
 
-## Local checks for v0.3.1
+## Local checks for v0.4.0
 
-161 syntax, characterization, unit and mock tests cover:
+184 syntax, characterization, unit and mock tests cover:
 
 - Original macro hashes/syntax; module entry points; lifecycle registration and access/overlap guards.
 - Catalog, pool and profile parity with original source, malformed data, duplicate journals/names/UUIDs, reserved identifiers, fresh defaults, actor slot requirements and missing/renamed sources.
@@ -59,20 +59,26 @@ The browser fixture now has a persistent header/close button, with `app.element`
 
 17 domain tests cover all merchants succeeding, no writes when the last actor is stale, a first actor changing during later async preflight, missing/changed sources/catalog, removed actors/protection changes, per-actor stale checks after an earlier completion, write/state/readback failures, partial creation, immutable reviewed random plans/no redraw, no unmanaged deletion, cancel/no writes, unique selection, one-shot attempts and the shared single-actor path. Four workspace tests cover native Apply/result reopening, dirty-draft blocking, Back/no writes and visible partial failure with no blind retry.
 
-The Chromium native-frame mock now has two merchants. It verifies Back applies nothing, two merchants complete, a second state-save failure preserves the first completion and marks possible partial state, and a second merchant changed after preview aborts with zero writes. Contrast and header-close checks remain covered. All are mock tests, not real Foundry execution.
+The Chromium native-frame mock now has two merchants. It verifies Back applies nothing, two merchants complete, a second state-save failure preserves the first completion and marks possible partial state, and a second merchant changed after preview aborts with zero inventory/business writes (the attempted operation is logged). Contrast and header-close checks remain covered. All are mock tests, not real Foundry execution.
 
 ## Launcher regressions
 
 Five helper/manifest tests cover v14 tool shape/button callback, preserved neighboring tools, stable order/no duplicates, player/missing-controls handling, startup error reporting and the exact verified build. An init-hook integration test checks the registered callback calls the existing workspace API and removes a stale launcher if GM access is lost. Existing singleton tests cover reopening without losing drafts. No new browser suite was needed for these changes; actual Foundry scene-control rendering is not modeled by the DOM workspace fixture.
 
-## Next DM live test: v0.3.1 launcher and compatibility
+## History regressions
 
-1. Update to v0.3.1 and Ctrl+F5; confirm UI v0.3.1 in the workspace.
-2. Check module compatibility on the reported Foundry 14.370 environment (minimum/maximum 14, verified 14.370).
-3. As GM in an open scene, activate Token Controls and locate the store icon titled AV Merchant Engine.
-4. Click it and confirm the workspace opens. Click again to confirm the same instance is brought forward with its draft intact.
+17 domain/storage and six workspace regressions cover lazy reads, separate-page persistence, ownership/schema/duplicate guards, unchanged-record finalization, logging-start failure blocking business writes, verified versus observed changes, preflight/partial failures, grouped bulk outcomes, finalization/readback failures without operation retries, metadata uncertainty, escaped rendering and JSON export. Fixtures contain synthetic data only.
 
-No Apply is needed. Settings → Open merchant tools remains the fallback without an active scene. Native button rendering/clicking is not yet live-confirmed. Bulk failure/stale/rotation live tests and persistent history remain future work.
+The Chromium mock checks History contrast, five persisted single/bulk attempts, controller recreation, read-only export, a completed metadata operation whose history finalization fails, and an unfinished persisted record after recreation. It verifies no business-operation retry. These are local browser/document mocks, not native Foundry tests.
+
+## Next DM live test: v0.4.0 single-operation history
+
+1. Update to v0.4.0 and Ctrl+F5; confirm UI v0.4.0 and verified Foundry 14.371.
+2. With shops closed, use one correctly initialized disposable test merchant with a known stock deficit. Review and Apply one Restock.
+3. Open History and inspect the latest operation: merchant, time, completed outcome and expected quantity changes.
+4. Reload the world, reopen History and confirm the same result remains available.
+
+Check inventory if any partial/unfinished result or history-save warning appears; do not repeat a completed operation to repair its history. This is the first requested live history test. Native launcher placement/clicking and detailed bulk failure/stale/rotation tests remain separately unconfirmed.
 
 ## Distribution history
 

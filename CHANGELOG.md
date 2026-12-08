@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.0 — 2026-12-08 (persistent operation history)
+
+- Add read-only, searchable History with JSON export for workspace Apply attempts, including grouped bulk results and explicit partial/skipped/unfinished outcomes.
+- Persist a GM-only journal page before execution and finalize it afterward; block execution if logging cannot start, preserve actual results and warn if final logging fails. No automatic retry, rollback or history pruning.
+- Distinguish reviewed plans, verified stock changes and observed inventory/metadata differences; preserve existing source, protection and stale-state checks.
+- Correct Foundry verified build to the DM-reported 14.371, bundled with this feature.
+- Add 23 regressions (184 local tests total) and browser mock checks for persistence, export, failed finalization and unfinished records. Foundry live verification remains pending.
+
 ## 0.3.1 — 2026-12-08 (v14 compatibility and launcher)
 
 - Add Foundry compatibility.verified = 14.370, retaining minimum/maximum generation 14, based on the DM-reported target and tested flows.

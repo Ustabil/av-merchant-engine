@@ -14,7 +14,7 @@ export function createBulkOperation(entries, operation) {
   );
   let consumed = false;
   return {
-    async apply() {
+    async apply({ onProgress = () => {} } = {}) {
       assert(!consumed, 'This bulk preview was already attempted. Review again.');
       consumed = true;
       const rows = entries.map((entry) => ({
@@ -83,9 +83,12 @@ export function createBulkOperation(entries, operation) {
           return fail(index, 'recheck', error);
         }
         try {
-          await entries[index].execute(() => {
-            writeAttempted = true;
-          });
+          await entries[index].execute(
+            () => {
+              writeAttempted = true;
+            },
+            (event) => onProgress({ actorId: entries[index].id, ...event })
+          );
           rows[index].status = 'completed';
           rows[index].phase = 'execution';
           report.completed++;

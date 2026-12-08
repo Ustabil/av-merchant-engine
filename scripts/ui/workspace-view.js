@@ -29,6 +29,7 @@ export function workspaceBody(controller) {
       return `<section class="av-card"><h2>${esc(state.export.title)}</h2><textarea aria-label="Export JSON" rows="18" readonly style="width:100%">${esc(JSON.stringify(state.export.data, null, 2))}</textarea>${button('back', 'Back to workspace')}</section>`;
     if (state.review)
       return `<section class="av-review"><p class="av-eyebrow">REVIEW CHANGES</p><h2>${esc(state.review.title)}</h2>${list(state.review.lines)}<div class="av-notes">${list(state.review.notes)}</div><p>Keep the merchant closed to players during inventory changes.</p><div class="av-toolbar">${button('back', 'Back to draft')}${state.review.apply ? button('apply', 'Apply reviewed changes', '', 'class="av-primary"') : ''}</div></section>`;
+    if (state.tab === 'history') return historyView(controller);
     const { catalog, pools, access, data } = controller.data();
     if (state.tab === 'registry') return registry(controller, catalog);
     if (state.tab === 'pools') return poolEditor(controller, catalog, data);
@@ -42,12 +43,13 @@ export function renderWorkspace(controller) {
   return `<div class="av-workspace" data-av-theme="${state.resolvedTheme ?? 'light'}"><header class="av-heading"><div><p class="av-eyebrow">AV MERCHANT ENGINE</p><h1>Merchant workspace</h1><p>Manage stock, build item collections and prepare changes.</p></div><div class="av-appearance"><span class="av-badge">UI v${WORKSPACE_UI_VERSION} · ${state.resolvedTheme === 'dark' ? 'Dark' : 'Light'}</span><label>Appearance<select data-appearance="true"><option value="auto" ${state.appearance === 'auto' ? 'selected' : ''}>Foundry setting</option><option value="dark" ${state.appearance === 'dark' ? 'selected' : ''}>Dark</option><option value="light" ${state.appearance === 'light' ? 'selected' : ''}>Light</option></select></label></div></header><nav class="av-tabs" aria-label="Workspace">${[
     ['merchants', 'Merchants'],
     ['registry', 'Item registry'],
-    ['pools', 'Pools']
+    ['pools', 'Pools'],
+    ['history', 'History']
   ]
     .map(([id, label]) => button('tab', label, id, `aria-pressed="${state.tab === id}"`))
     .join(
       ''
-    )}</nav><div class="av-status" role="status" aria-live="polite">${state.busy ? 'Working…' : esc(state.notice)}</div>${state.error ? `<p class="av-error" role="alert">${esc(state.error)}</p>` : ''}<main>${workspaceBody(controller)}</main><footer>Drafts stay available while switching tabs and reopening this workspace in the current session.</footer></div>`;
+    )}</nav><div class="av-status" role="status" aria-live="polite">${state.busy ? 'Working…' : esc(state.notice)}</div>${state.error ? `<p class="av-error" role="alert">${esc(state.error)}</p>` : ''}${state.historyWarning ? `<p class="av-error" role="alert">${esc(state.historyWarning)}</p>` : ''}<main>${workspaceBody(controller)}</main><footer>Drafts stay available while switching tabs and reopening this workspace in the current session.</footer></div>`;
 }
 function merchants(controller, catalog, pools, access) {
   const state = controller.state;
@@ -167,4 +169,46 @@ function poolEditor(controller, catalog, data) {
           `<tr><td>${esc(name)}</td><td>${row[1]}</td><td><input aria-label="${esc(name)} weight" data-field="pool:weight:${esc(name)}" type="number" min="0" max="1000" step="1" value="${esc(draft.edited.entries.find((entry) => entry.name === name)?.weight ?? 0)}"></td></tr>`
       )
   )}<div class="av-toolbar">${button('reviewPool', 'Review pool changes', '', 'class="av-primary"')}${button('reviewTable', 'Preview RollTable snapshot', '', draft.old ? '' : 'disabled')}</div></section>`;
+}
+
+function historyChange(change) {
+  if (typeof change === 'string') return change;
+  if (change.type === 'quantity') return `${change.name}: ${change.from} → ${change.to}`;
+  if (change.type === 'create' || change.type === 'created')
+    return `ADD ${change.quantity} × ${change.name}${change.price != null ? ` (${change.price} gp each)` : ''}`;
+  if (change.type === 'delete' || change.type === 'deleted')
+    return `REMOVE ${change.name}${change.quantity != null ? ` (quantity ${change.quantity})` : ''}`;
+  return change.name ?? change.type ?? 'Metadata change';
+}
+function observedChange(change) {
+  const before = change.before,
+    after = change.after;
+  if (!before) return `Appeared: ${after.quantity} × ${change.name}`;
+  if (!after) return `Removed: ${before.quantity} × ${change.name}`;
+  const changes = [];
+  for (const key of ['quantity', 'price', 'denomination', 'role', 'protected'])
+    if (before[key] !== after[key]) changes.push(`${key}: ${before[key]} → ${after[key]}`);
+  return `${change.name} — ${changes.join(', ')}`;
+}
+function historyView(controller) {
+  const records = controller.history.list(),
+    query = controller.state.historyQuery.trim().toLowerCase();
+  const filtered = records.filter((record) =>
+    [
+      record.title,
+      record.operation,
+      record.status,
+      ...record.rows.flatMap((row) => [
+        row.name,
+        row.id,
+        row.status,
+        row.possiblyPartial ? 'partial' : '',
+        ...(row.planned ?? []).map(historyChange)
+      ])
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(query)
+  );
+  return `<section class="av-card"><div class="av-toolbar"><h2>Operation history (${records.length})</h2>${button('exportHistory', 'Export history')}</div><p>GM-only records of new workspace operations. Preview, Back and navigation do not create records. History has no undo or repeat action.</p><div class="av-toolbar">${field('Filter by merchant, operation or result', 'historyQuery', controller.state.historyQuery)}${button('filter', 'Filter')}</div>${records.length ? '' : '<p>No operations recorded yet. History is created when you apply changes.</p>'}${filtered.map((record) => `<details class="av-card"><summary>${esc(new Date(record.startedAt).toLocaleString())} · ${esc(record.title)} · ${record.status === 'running' ? 'Unfinished / running' : esc(record.status)}</summary><p>ID: ${esc(record.id)} · ${esc(record.kind)}${record.finishedAt ? ` · Finished ${esc(new Date(record.finishedAt).toLocaleString())}` : ''}</p>${record.status === 'running' ? '<p class="av-notes">No final result was recorded. This operation may still be running or may have been interrupted. Do not assume its changes completed.</p>' : ''}${record.historyError ? `<p class="av-error">${esc(record.historyError)}</p>` : ''}${record.rows.map((row) => `<section class="av-card"><h3>${esc(row.name)} — ${esc(row.status)}${row.possiblyPartial ? ' (possibly partial)' : ''}</h3>${row.error ? `<p class="av-error">${esc(row.error)}</p>` : ''}<h4>Planned changes</h4>${list((row.planned ?? []).map(historyChange))}<h4>Confirmed changes</h4>${(row.confirmed ?? []).length ? list(row.confirmed.map(historyChange)) : '<p>No changes confirmed in this record.</p>'}${row.observed ? `<h4>Observed inventory / profile differences</h4><p>Comparison around the operation; may include changes by other clients.</p>${row.observed.unavailable ? '<p>Inventory comparison unavailable.</p>' : `${row.observed.profileChanged ? '<p>Saved profile changed.</p>' : ''}${list(row.observed.items.map(observedChange))}`}` : ''}</section>`).join('')}</details>`).join('')}</section>`;
 }

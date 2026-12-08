@@ -112,7 +112,7 @@ for (const theme of ['theme-light', 'theme-dark']) {
   await page.getByRole('button', { name: 'Review import', exact: true }).hover();
   await checkContrast();
   await page.screenshot({ path: `/tmp/av-merchant-workspace-${theme}.png`, fullPage: true });
-  for (const tab of ['Merchants', 'Pools', 'Item registry']) {
+  for (const tab of ['History', 'Merchants', 'Pools', 'Item registry']) {
     await page.getByRole('button', { name: tab, exact: true }).click();
     await page.locator('details').evaluateAll((elements) =>
       elements.forEach((element) => {
@@ -270,5 +270,71 @@ assert.equal(await page.getByRole('button', { name: 'Close workspace' }).isEnabl
 assert.deepEqual(errors, []);
 console.log(
   'Bulk browser mock passed: review/Back, two merchants completed, partial failure report and zero-write stale preflight.'
+);
+// Read the durable pages through the UI, then recreate the controller as on a new session.
+const inventoryWrites = await page.evaluate(() => window.writes.length);
+await page.getByRole('button', { name: 'History', exact: true }).click();
+assert.equal(await page.evaluate(() => window.controller.history.list().length), 5);
+await page.locator('main details').evaluateAll((elements) =>
+  elements.forEach((element) => {
+    element.open = true;
+  })
+);
+assert.ok((await page.locator('main').innerText()).includes('possibly partial'));
+await checkContrast();
+await page.screenshot({ path: '/tmp/av-merchant-history.png', fullPage: true });
+await page.evaluate(async () => {
+  const previous = window.controller;
+  window.controller = new previous.constructor(previous.runtime, previous.services);
+  window.app.controller = window.controller;
+  await window.controller.perform('tab', 'history');
+  await window.app.render();
+});
+assert.equal(await page.evaluate(() => window.controller.history.list().length), 5);
+assert.equal(await page.evaluate(() => window.writes.length), inventoryWrites);
+await page.getByRole('button', { name: 'Export history', exact: true }).click();
+assert.equal(
+  JSON.parse(await page.getByRole('textbox', { name: 'Export JSON' }).inputValue()).length,
+  5
+);
+await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
+await page.getByRole('button', { name: 'Pools', exact: true }).click();
+await page.locator('[data-av-select=pool]').selectOption('browserPool');
+await page.locator('[data-field="pool:label"]').fill('Saved despite log warning');
+await page.getByRole('button', { name: 'Review pool changes', exact: true }).click();
+await page.evaluate(() => {
+  window.failHistoryFinish = true;
+});
+await page.getByRole('button', { name: 'Apply reviewed changes', exact: true }).click();
+await page
+  .getByText(/History finalization failed:/)
+  .first()
+  .waitFor();
+assert.equal(await page.evaluate(() => window.writes.length), inventoryWrites + 1);
+await page.getByRole('button', { name: 'History', exact: true }).click();
+assert.equal(
+  await page.evaluate(
+    () => window.controller.history.list().filter((record) => record.historyError).length
+  ),
+  1
+);
+await page.evaluate(async () => {
+  const previous = window.controller;
+  window.failHistoryFinish = false;
+  window.controller = new previous.constructor(previous.runtime, previous.services);
+  window.app.controller = window.controller;
+  await window.controller.perform('tab', 'history');
+  await window.app.render();
+});
+assert.equal(
+  await page.evaluate(
+    () => window.controller.history.list().filter((record) => record.status === 'running').length
+  ),
+  1
+);
+assert.equal(await page.evaluate(() => window.writes.length), inventoryWrites + 1);
+assert.deepEqual(errors, []);
+console.log(
+  'History browser mock passed: durable single/bulk records, session recreation, read-only export, finalization failure warning and unfinished-record detection; no business-operation retries.'
 );
 await browser.close();

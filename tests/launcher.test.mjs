@@ -66,5 +66,5 @@ test('launcher handles rejected startup through the error reporter', async () =>
 });
 test('manifest declares the reported tested Foundry build and retains v14 bounds', async () => {
   const { compatibility } = JSON.parse(await readFile('module.json', 'utf8'));
-  assert.deepEqual(compatibility, { minimum: '14', maximum: '14', verified: '14.370' });
+  assert.deepEqual(compatibility, { minimum: '14', maximum: '14', verified: '14.371' });
 });

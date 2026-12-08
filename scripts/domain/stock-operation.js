@@ -73,7 +73,7 @@ export async function prepareStockOperation({
     plan,
     checkSnapshot,
     validate,
-    async execute(onWrite = () => {}) {
+    async execute(onWrite = () => {}, onProgress = () => {}) {
       assert(!consumed, 'This reviewed operation was already attempted. Review again.');
       consumed = true;
       checkSnapshot();
@@ -87,7 +87,8 @@ export async function prepareStockOperation({
         sources,
         before,
         operation,
-        onWrite
+        onWrite,
+        onProgress
       });
       const saved = actor.getFlag(SCOPE, FLAG);
       assert(
@@ -102,7 +103,7 @@ export async function prepareStockOperation({
   });
 }
 
-export async function applyStockOperation(prepared) {
+export async function applyStockOperation(prepared, { onWrite, onProgress } = {}) {
   await prepared.validate();
-  return prepared.execute();
+  return prepared.execute(onWrite, onProgress);
 }

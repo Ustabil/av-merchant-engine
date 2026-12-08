@@ -2,7 +2,7 @@
 
 Experimental Foundry VTT module port of three existing GM macros. Public development repository. No Foundry world data or compendium documents are included.
 
-Target: Foundry 14.370, D&D5e 6.1.2, Item Piles 3.3.4 and itempilesdnd5e 1.1.0. Both modules are required. The manifest marks Foundry 14.370 as verified from the DM-reported setup and tested workflows. The DM has confirmed earlier single-merchant Restock/profile editing, pool creation, dark-theme readability and the complete workspace item-import flow. v0.3.0 bulk execution still requires its own live test. See docs/TESTING.md for the precise verification scope.
+Target: Foundry 14.371, D&D5e 6.1.2, Item Piles 3.3.4 and itempilesdnd5e 1.1.0. Both modules are required. The manifest marks Foundry 14.371 as verified from the DM-reported setup and tested workflows. The DM has confirmed earlier single-merchant Restock/profile editing, pool creation, dark-theme readability and the complete workspace item-import flow. v0.3.0 bulk execution still requires its own live test. See docs/TESTING.md for the precise verification scope.
 
 ## Build and check
 
@@ -15,7 +15,7 @@ npm run package
 
 The ZIP is `dist/av-merchant-engine.zip`. Extract its contents into a folder named `av-merchant-engine` under Foundry's `Data/modules`, then restart Foundry and enable it in a test world. As GM, select Token Controls in the left scene toolbar and click the store icon (AV Merchant Engine). In Game Settings → Configure Settings → Module Settings, AV Merchant Engine → Open merchant tools remains available as a fallback, including without an active scene.
 
-Enabling the module registers a menu and an API; it does not initialize actors, create macros or migrate data. The main menu opens one persistent workspace with Merchants, Item registry and Pools tabs. Changes are reviewed in the same window before an explicit Apply. Workspace bulk operations can apply the exact reviewed plan to selected merchants.
+Enabling the module registers a menu and an API; it does not initialize actors, create macros or migrate data. The main menu opens one persistent workspace with Merchants, Item registry, Pools and History tabs. Changes are reviewed in the same window before an explicit Apply. Workspace bulk operations can apply the exact reviewed plan to selected merchants.
 
 Optional launcher macro:
 
@@ -30,6 +30,7 @@ After updating the module, reload the world and use **Ctrl+F5** if old code/styl
 - **Merchants:** select a merchant, inspect managed/protected inventory, edit profile targets, review stock operations and manage explicitly selected items. New merchants can start from a template or custom profile JSON. Stock actions use the saved profile; save or discard profile edits first.
 - **Item registry:** search one or all accessible Item compendia (up to 100 matches), or drop a compendium Item onto the drop area. Both routes add to an import basket. Set positive whole-GP prices, review, then apply. World/actor items and embedded items inside Actor compendia are not accepted. Failed pack searches are shown explicitly.
 - **Pools:** create/edit weighted pools, review a save and preview a RollTable snapshot. Registered items can be added to the current pool draft from the registry tab. No inventory changes happen when editing pools.
+- **History:** inspect persisted workspace Apply attempts, search merchants/operations and export JSON. One bulk attempt has one record with individual merchant results. Planned changes, verified changes and observed before/after differences are shown separately; observed differences may include another client's changes.
 - **Back to draft** preserves input. Selecting another merchant/pool keeps each draft. Closing and reopening the workspace keeps drafts in the current browser session; reloading the world/browser does not.
 - **Discard draft & reload** deliberately replaces a local draft with saved data. Use it if another GM/client changed the saved data. Stale previews are rejected. A failed apply clears the preview and reports possible partial writes; no automatic rollback or retry is performed.
 - **Bulk merchant operations:** select initialized merchants, review every planned change, then Apply. Every selected merchant/source is validated before the first write and each merchant is checked again before its own execution. Any error blocks preparation or stops execution. The result shows completed, failed (possibly partial) and skipped merchants; Last bulk result reopens it during the current session. Back applies nothing. Unsaved profile/protection drafts must be saved or discarded first.
@@ -53,4 +54,6 @@ https://raw.githubusercontent.com/Ustabil/av-merchant-engine/main/module.json
 
 This URL allows installation without listing the module in Foundry's public package directory. No open-source license has been selected; a public repository alone does not grant one.
 
-Bulk tests must use independently initialized test merchants with correct owner/source item links. Duplicating an existing Actor does not automatically transfer ownership flags to the copy. No automatic rollback exists; after any possibly partial failure inspect the affected merchant and create a fresh preview before retrying. Persistent operation history remains planned.
+Bulk tests must use independently initialized test merchants with correct owner/source item links. Duplicating an existing Actor does not automatically transfer ownership flags to the copy. No automatic rollback exists; after any possibly partial failure inspect the affected merchant and create a fresh preview before retrying. Operation history is available for workspace Apply attempts; older operations are not backfilled.
+
+History is stored in the GM-only `AV – Operation History` journal, with one page per Apply attempt. Reading History creates nothing. Apply requires a saved initial record before requested changes start. If final history saving fails, the business result remains visible with a warning and a session-only result; after reload the persisted record may remain unfinished. Inspect the merchant before preparing a fresh operation. No automatic retry, rollback, pruning or undo is provided. Original macros and preserved dialog APIs are outside this workspace log.

@@ -1,7 +1,7 @@
 # AV Merchant Engine — repository instructions
 
 - Treat checked-in source as authoritative; inspect it before proposing edits. Do not reconstruct the live macro from historical chat patches.
-- Target environment reported by DM: Foundry VTT 14.370, D&D5e 6.1.2, Item Piles 3.3.4, itempilesdnd5e 1.1.0. Verify APIs against these versions.
+- Target environment reported by DM: Foundry VTT 14.371, D&D5e 6.1.2, Item Piles 3.3.4, itempilesdnd5e 1.1.0. Verify APIs against these versions.
 - Preserve working behavior and existing world data. No schema migration, automatic deletion of unmanaged inventory, or live-world write without explicit DM approval.
 - Keep planner separate from execution and UI. Preview must match applied plan; preserve protection, ownership/source UUID checks, stale-state checks and duplicate avoidance. Never silently drop failed operations.
 - Keep the three current macros working until an explicit migration to a module is approved. Prefer small, reviewable commits and one live test at a time.

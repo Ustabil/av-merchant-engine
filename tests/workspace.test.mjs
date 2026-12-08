@@ -1,3 +1,4 @@
+import { memoryHistoryStore } from './helpers/history.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { WorkspaceController } from '../scripts/ui/workspace-controller.js';
@@ -101,6 +102,7 @@ function fixture() {
     }
   });
   const services = {
+    historyStore: memoryHistoryStore(),
     authorize: () => {
       assert.ok(runtime.user.isGM, 'GM only');
     },
@@ -636,4 +638,75 @@ test('native bulk apply failure is reported and cannot retry the consumed previe
   assert.equal(controller.state.bulkResult.rows[0].possiblyPartial, true);
   assert.match(renderWorkspace(controller), /possibly partial/);
   await assert.rejects(controller.perform('apply'), /Review changes first/);
+});
+test('History tab is read only and cancelled reviews create no log records', async () => {
+  const { controller, services, writes } = fixture();
+  await select(controller);
+  await controller.perform('reviewStock');
+  await controller.perform('back');
+  await controller.perform('tab', 'history');
+  assert.match(renderWorkspace(controller), /No operations recorded/);
+  assert.equal(services.historyStore.records.size, 0);
+  assert.equal(writes.length, 0);
+});
+test('workspace stock apply records exact confirmed changes in History', async () => {
+  const { controller, services } = fixture();
+  await select(controller);
+  await controller.perform('reviewStock');
+  await controller.perform('apply');
+  assert.equal(services.historyStore.records.size, 1);
+  const record = controller.history.list()[0];
+  assert.equal(record.rows[0].confirmed[0].to, 10);
+  await controller.perform('tab', 'history');
+  assert.match(renderWorkspace(controller), /Confirmed changes/);
+  assert.match(renderWorkspace(controller), /2 → 10/);
+});
+test('bulk creates one history record with the selected merchant result', async () => {
+  const { controller, services } = fixture();
+  controller.edit('bulk:shop', true);
+  await controller.perform('reviewBulk');
+  await controller.perform('apply');
+  assert.equal(services.historyStore.records.size, 1);
+  const record = controller.history.list()[0];
+  assert.equal(record.kind, 'bulk');
+  assert.equal(record.rows[0].status, 'completed');
+  assert.equal(record.rows[0].confirmed[0].type, 'quantity');
+});
+test('history startup failure blocks requested inventory writes', async () => {
+  const { controller, services, writes } = fixture();
+  await select(controller);
+  await controller.perform('reviewStock');
+  services.historyStore.begin = async () => {
+    throw new Error('No journal permission');
+  };
+  await assert.rejects(controller.perform('apply'), /No requested changes/);
+  assert.equal(writes.length, 0);
+});
+test('history finalization failure leaves successful stock result visible and cannot retry Apply', async () => {
+  const { controller, services, actor } = fixture();
+  await select(controller);
+  await controller.perform('reviewStock');
+  services.historyStore.finish = async () => {
+    throw new Error('Log unavailable');
+  };
+  await controller.perform('apply');
+  assert.equal(actor.items.get('healing').system.quantity, 10);
+  assert.match(controller.state.notice, /complete/);
+  assert.match(controller.state.historyWarning, /Do not repeat/);
+  assert.equal(controller.history.list()[0].status, 'completed');
+  await assert.rejects(controller.perform('apply'), /Review changes first/);
+});
+test('History escapes recorded names and supports read-only export', async () => {
+  const { controller, actor, writes } = fixture();
+  actor.name = '<img src=x onerror=alert(1)>';
+  await select(controller);
+  await controller.perform('reviewStock');
+  await controller.perform('apply');
+  await controller.perform('tab', 'history');
+  assert.ok(!renderWorkspace(controller).includes('<img src=x'));
+  assert.match(renderWorkspace(controller), /&lt;img/);
+  const count = writes.length;
+  await controller.perform('exportHistory');
+  assert.equal(controller.state.export.data.length, 1);
+  assert.equal(writes.length, count);
 });

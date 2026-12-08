@@ -121,6 +121,8 @@
         packs: new Map([[pack.collection, pack]])
       };
       window.writes = [];
+      window.historyWrites = [];
+      window.historyCounter = 0;
       const secondData = clone(data);
       secondData.flags.world.avMerchantOwner = 'Actor.shop2';
       let secondEngine = clone(engine);
@@ -169,16 +171,38 @@
         resolveUuid: async (uuid) => sources.get(uuid),
         documentType: 'document',
         replacement: () => (value) => value,
+        historyId: () => `history-${++window.historyCounter}`,
         createJournal: async (payload) => {
-          window.writes.push(payload);
+          const history = payload.flags.world.avMerchantHistoryV1 !== undefined;
+          (history ? window.historyWrites : window.writes).push(payload);
           const flags = clone(payload.flags.world),
             doc = {
               id: 'j' + runtime.journal.length,
+              ownership: clone(payload.ownership),
+              pages: new Map(),
               getFlag: (scope, key) => flags[key],
               setFlag: async (scope, key, value) => {
                 window.writes.push(value);
                 flags[key] = clone(value);
-              }
+              },
+              createEmbeddedDocuments: async (type, rows) =>
+                rows.map((row) => {
+                  window.historyWrites.push(row);
+                  const pageFlags = clone(row.flags.world),
+                    page = {
+                      id: 'p' + doc.pages.size,
+                      ownership: clone(row.ownership),
+                      getFlag: (scope, key) => pageFlags[key],
+                      setFlag: async (scope, key, value) => {
+                        window.historyWrites.push(value);
+                        if (window.failHistoryFinish)
+                          throw new Error('Simulated history storage failure');
+                        pageFlags[key] = clone(value);
+                      }
+                    };
+                  doc.pages.set(page.id, page);
+                  return page;
+                })
             };
           runtime.journal.push(doc);
           return doc;

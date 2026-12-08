@@ -82,6 +82,7 @@ Hooks.once('ready', () => {
       if (!workspace) {
         const controller = new WorkspaceController(game, {
           authorize: () => authorizeRuntime(game),
+          historyId: () => foundry.utils.randomID(),
           themeConfig: () => readFoundryTheme(game.settings),
           runExclusive: workspaceTask,
           resolveUuid: (uuid) => fromUuid(uuid),

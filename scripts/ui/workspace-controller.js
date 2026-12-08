@@ -1,3 +1,5 @@
+import { OperationHistory, stockHistorySubject } from '../domain/operation-history.js';
+import { createJournalHistoryStore } from '../storage/history-store.js';
 import { prepareStockOperation, applyStockOperation } from '../domain/stock-operation.js';
 import { createBulkOperation } from '../domain/bulk-operation.js';
 import { assert, clone, FLAG, SCOPE } from '../domain/common.js';
@@ -25,8 +27,16 @@ export class WorkspaceController {
   constructor(runtime, services) {
     this.runtime = runtime;
     this.services = services;
+    this.history = new OperationHistory(
+      runtime,
+      services.historyStore ??
+        createJournalHistoryStore(runtime, services.createJournal, services.authorize),
+      { now: services.now, id: services.historyId }
+    );
     this.state = {
       tab: 'merchants',
+      historyQuery: '',
+      historyWarning: '',
       appearance: 'auto',
       actorId: '',
       poolId: '',
@@ -148,7 +158,7 @@ export class WorkspaceController {
       else this.state.bulkIds.delete(id);
       return;
     }
-    if (['query', 'pack', 'catalogQuery'].includes(field)) {
+    if (['query', 'pack', 'catalogQuery', 'historyQuery'].includes(field)) {
       this.state[field] = value;
       return;
     }
@@ -231,7 +241,7 @@ export class WorkspaceController {
       return;
     }
     if (action === 'tab') {
-      assert(['merchants', 'registry', 'pools'].includes(value), 'Unknown tab.');
+      assert(['merchants', 'registry', 'pools', 'history'].includes(value), 'Unknown tab.');
       this.state.showBulkResult = false;
       this.state.tab = value;
       this.state.review = null;
@@ -304,6 +314,10 @@ export class WorkspaceController {
       this.state.review = null;
       return;
     }
+    if (action === 'exportHistory') {
+      this.state.export = { title: 'Operation history JSON', data: this.history.list() };
+      return;
+    }
     if (action === 'exportRegistry') {
       this.state.export = {
         title: 'Item registry JSON',
@@ -368,7 +382,14 @@ export class WorkspaceController {
       );
       this.state.review = null;
       try {
-        const result = await review.apply();
+        const outcome = await this.history.run(review.audit, (progress) => review.apply(progress));
+        this.state.historyWarning =
+          outcome.warning ||
+          (this.history.unsaved.size
+            ? 'Some history results are only available in this session. Open History.'
+            : '');
+        if (outcome.error) throw outcome.error;
+        const result = outcome.result;
         if (result?.kind === 'bulk') {
           this.state.bulkResult = result;
           this.state.showBulkResult = true;
@@ -377,6 +398,7 @@ export class WorkspaceController {
             : 'Bulk operation complete.';
         } else this.state.notice = `${review.title}: complete.`;
       } catch (error) {
+        if (error.noChanges) throw error;
         throw new Error(
           `${error.message} No automatic rollback. Inspect the affected data before retry; an operation may be partially applied.`
         );
@@ -385,9 +407,21 @@ export class WorkspaceController {
     }
     throw new Error('Unknown workspace action.');
   }
-  setReview(title, lines, notes, apply) {
+  setReview(title, lines, notes, apply, audit) {
     this.state.showBulkResult = false;
-    this.state.review = { title, lines, notes, apply };
+    this.state.review = {
+      title,
+      lines,
+      notes,
+      apply,
+      audit: audit ?? {
+        title,
+        operation: title,
+        kind: 'single',
+        trackWrites: false,
+        subjects: [{ id: 'workspace', name: title, type: 'workspace', planned: clone(lines) }]
+      }
+    };
   }
   async reviewBulk() {
     const { data, catalog, pools, access } = this.data(),
@@ -468,14 +502,26 @@ export class WorkspaceController {
       return;
     }
     const batch = createBulkOperation(entries, operation);
-    this.setReview(`Bulk ${operation}: ${entries.length} merchants`, lines, notes, async () => {
-      const report = await batch.apply();
-      // Drop only clean cached merchant drafts; their saved baseline may have changed.
-      // Do not read or write world state while building a result report.
-      for (const row of report.rows)
-        if (row.status === 'completed' || row.possiblyPartial) this.state.actors.delete(row.id);
-      return report;
-    });
+    this.setReview(
+      `Bulk ${operation}: ${entries.length} merchants`,
+      lines,
+      notes,
+      async (progress) => {
+        const report = await batch.apply({ onProgress: progress.onProgress });
+        // Drop only clean cached merchant drafts; their saved baseline may have changed.
+        // Do not read or write world state while building a result report.
+        for (const row of report.rows)
+          if (row.status === 'completed' || row.possiblyPartial) this.state.actors.delete(row.id);
+        return report;
+      },
+      {
+        title: `Bulk ${operation}`,
+        operation,
+        kind: 'bulk',
+        trackWrites: true,
+        subjects: entries.map(stockHistorySubject)
+      }
+    );
   }
   async reviewImport() {
     const { catalog } = this.data(),
@@ -638,11 +684,21 @@ export class WorkspaceController {
         ...plan.remove.map((row) => `REMOVE ${row.name}`)
       ],
       plan.notes,
-      async () => {
-        await applyStockOperation(prepared);
+      async (progress) => {
+        await applyStockOperation(prepared, {
+          onWrite: () => progress.onWrite(actor.id),
+          onProgress: (event) => progress.onProgress({ actorId: actor.id, ...event })
+        });
         draft.dirty = false;
         this.refreshActor();
         draft.operation = 'restock';
+      },
+      {
+        title: `${actor.name}: ${operation}`,
+        operation,
+        kind: 'single',
+        trackWrites: true,
+        subjects: [stockHistorySubject(prepared)]
       }
     );
   }
@@ -683,6 +739,20 @@ export class WorkspaceController {
         );
         draft.dirty = false;
         this.refreshActor();
+      },
+      {
+        title: `${actor.name}: editProfile`,
+        operation: 'editProfile',
+        kind: 'single',
+        trackWrites: false,
+        subjects: [
+          {
+            id: actor.id,
+            name: actor.name,
+            type: 'actor',
+            planned: [...plan.lines, ...plan.changes]
+          }
+        ]
       }
     );
   }
@@ -704,6 +774,20 @@ export class WorkspaceController {
         await saveProtection({ actor, before: draft.before, selected }, access);
         draft.protectionDirty = false;
         this.refreshActor();
+      },
+      {
+        title: `${actor.name}: protect`,
+        operation: 'protect',
+        kind: 'single',
+        trackWrites: false,
+        subjects: [
+          {
+            id: actor.id,
+            name: actor.name,
+            type: 'actor',
+            planned: selected.map((id) => `Protect ${id}`)
+          }
+        ]
       }
     );
   }
@@ -737,6 +821,13 @@ export class WorkspaceController {
           access
         );
         this.refreshActor();
+      },
+      {
+        title: `${actor.name}: ${request.op}`,
+        operation: request.op,
+        kind: 'single',
+        trackWrites: false,
+        subjects: [{ id: actor.id, name: actor.name, type: 'actor', planned: [prepared.message] }]
       }
     );
   }

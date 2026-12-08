@@ -9,7 +9,8 @@ export function createExecutor(items, inventory) {
     sources,
     before,
     operation,
-    onWrite = () => {}
+    onWrite = () => {},
+    onProgress = () => {}
   }) {
     assert(snapshot(a) === before, 'Inventory or profile changed. Run again.');
 
@@ -70,6 +71,15 @@ export function createExecutor(items, inventory) {
           pool: r.pool,
           signature: signature(i)
         });
+        onProgress({
+          type: 'created',
+          id: i.id,
+          name: r.name,
+          quantity: r.quantity,
+          price: items[r.name][1],
+          kind: r.kind,
+          pool: r.pool
+        });
       }
     }
 
@@ -94,6 +104,7 @@ export function createExecutor(items, inventory) {
 
       for (const r of q.update) {
         assert(qty(a.items.get(r.id)) === r.to, `Restock failed: ${r.name}`);
+        onProgress({ type: 'quantity', id: r.id, name: r.name, from: r.from, to: r.to });
       }
     }
 
@@ -112,6 +123,7 @@ export function createExecutor(items, inventory) {
         );
       }
 
+      const quantities = new Map(q.remove.map((row) => [row.id, qty(a.items.get(row.id))]));
       onWrite('delete');
       await a.deleteEmbeddedDocuments(
         'Item',
@@ -120,6 +132,7 @@ export function createExecutor(items, inventory) {
 
       for (const r of q.remove) {
         assert(!a.items.has(r.id), `Removal failed: ${r.name}`);
+        onProgress({ type: 'deleted', id: r.id, name: r.name, quantity: quantities.get(r.id) });
       }
     }
 
