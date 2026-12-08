@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.2 — 2026-12-08 (explicit theme resolution, pending live confirmation)
+
+- Read Foundry v14 core.uiConfig colorScheme preferences on render rather than relying only on inherited theme classes.
+- Stamp the selected palette directly onto the workspace content, including when the native wrapper is light. Add session-local Appearance: Foundry setting / Dark / Light.
+- Show UI v0.2.2 and the resolved palette in the header; use a new stylesheet filename to avoid reusing the old CSS URL.
+- Add seven theme-resolution regressions (132 local tests total) and reproduce explicit Dark with a light wrapper in the browser mock.
+- No inventory, import, execution or stored-data behavior changes. v0.2.1 was reported still unreadable in the live client.
+
 ## 0.2.1 — 2026-12-08 (theme fix, pending live confirmation)
 
 - Fix dark-theme text/background mismatches with namespaced paired light/dark palettes inherited from the nearest Foundry theme host.

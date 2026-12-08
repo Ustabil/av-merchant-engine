@@ -1,6 +1,8 @@
 /* Namespaced color pairs inherit from the nearest Foundry theme host. */
 :root,
-.theme-light {
+.theme-light,
+.av-merchant-window[data-av-theme='light'],
+.av-workspace[data-av-theme='light'] {
   --av-merchant-scheme: light;
   --av-merchant-bg: #f4f1e8;
   --av-merchant-card: #fffdf7;
@@ -20,7 +22,9 @@
   --av-merchant-status: #dfede3;
   --av-merchant-on-status: #244a35;
 }
-.theme-dark {
+.theme-dark,
+.av-merchant-window[data-av-theme='dark'],
+.av-workspace[data-av-theme='dark'] {
   --av-merchant-scheme: dark;
   --av-merchant-bg: #161c22;
   --av-merchant-card: #202a32;
@@ -109,7 +113,7 @@
   padding: 10px 18px;
   background: transparent;
 }
-.av-tabs button[aria-pressed="true"] {
+.av-tabs button[aria-pressed='true'] {
   background: var(--av-merchant-accent);
   color: var(--av-merchant-on-accent);
 }
@@ -161,7 +165,7 @@
   width: 100%;
   height: 32px;
 }
-.av-workspace input[type="checkbox"] {
+.av-workspace input[type='checkbox'] {
   width: 18px;
   height: 18px;
 }
@@ -181,7 +185,7 @@
   border-bottom: 1px solid var(--av-merchant-border);
   vertical-align: middle;
 }
-.av-workspace td input[type="number"] {
+.av-workspace td input[type='number'] {
   min-width: 60px;
   max-width: 100px;
 }
@@ -289,7 +293,7 @@
   color: var(--av-merchant-muted);
   opacity: 1;
 }
-.av-merchant-window .av-workspace input[type="checkbox"] {
+.av-merchant-window .av-workspace input[type='checkbox'] {
   accent-color: var(--av-merchant-accent);
 }
 .av-merchant-window .av-workspace button {
@@ -300,24 +304,18 @@
 .av-merchant-window .av-workspace button:not(:disabled):hover {
   background: var(--av-merchant-hover);
 }
-.av-merchant-window
-  .av-workspace
-  :is(.av-primary, .av-tabs button[aria-pressed="true"]) {
+.av-merchant-window .av-workspace :is(.av-primary, .av-tabs button[aria-pressed='true']) {
   color: var(--av-merchant-on-accent);
   background: var(--av-merchant-accent);
   border-color: var(--av-merchant-accent);
 }
 .av-merchant-window .av-workspace button:disabled,
-.av-merchant-window
-  .av-workspace
-  :is(.av-primary, .av-tabs button[aria-pressed="true"]):disabled {
+.av-merchant-window .av-workspace :is(.av-primary, .av-tabs button[aria-pressed='true']):disabled {
   color: var(--av-merchant-muted);
   background: var(--av-merchant-control);
   opacity: 1;
 }
-.av-merchant-window
-  .av-workspace
-  :is(input, select, textarea, button, summary):focus-visible {
+.av-merchant-window .av-workspace :is(input, select, textarea, button, summary):focus-visible {
   outline: 2px solid var(--av-merchant-accent);
   outline-offset: 2px;
 }
@@ -336,8 +334,15 @@
 }
 .av-merchant-window
   .av-workspace
-  :is(.av-primary, .av-tabs button[aria-pressed="true"]):not(:disabled):hover {
+  :is(.av-primary, .av-tabs button[aria-pressed='true']):not(:disabled):hover {
   color: var(--av-merchant-on-accent);
   background: var(--av-merchant-accent);
   box-shadow: inset 0 0 0 1px var(--av-merchant-on-accent);
+}
+
+.av-appearance {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 150px;
 }

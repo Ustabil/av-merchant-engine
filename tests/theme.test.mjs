@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-const css = await readFile('styles/workspace.css', 'utf8');
+const css = await readFile('styles/workspace-theme.css', 'utf8');
 const luminance = (hex) => {
   const rgb = hex
     .slice(1)
@@ -19,7 +19,7 @@ const contrast = (a, b) => {
 };
 for (const theme of ['light', 'dark'])
   test(`${theme} palette maintains readable text and visible field boundaries`, () => {
-    const block = css.match(new RegExp(`\\.theme-${theme}\\s*\\{([^}]+)\\}`))[1];
+    const block = css.match(new RegExp(`\\.theme-${theme}[^{]*\\{([^}]+)\\}`))[1];
     const colors = Object.fromEntries(
       [...block.matchAll(/--av-merchant-([\w-]+):\s*(#[\da-f]{6})/g)].map((match) => [
         match[1],

@@ -12,9 +12,11 @@ The DM confirmed creation/reopening of a custom pool on v0.1.3.
 
 The DM confirmed v0.2.0 opens after Ctrl+F5 cleared cached code, then reported unreadable dark-theme colors. This does not confirm the full navigation/draft test.
 
-## Local checks for v0.2.1
+The DM reported v0.2.1 remained light/unreadable with Dark selected in Foundry. The CSS-only theme tests did not establish successful live theme resolution.
 
-125 syntax, characterization, unit and mock tests cover:
+## Local checks for v0.2.2
+
+132 syntax, characterization, unit and mock tests cover:
 
 - Original macro hashes/syntax; module entry points; lifecycle registration and access/overlap guards.
 - Catalog, pool and profile parity with original source, malformed data, duplicate journals/names/UUIDs, reserved identifiers, fresh defaults, actor slot requirements and missing/renamed sources.
@@ -39,13 +41,18 @@ Optional browser reproduction (normal `npm test` has no external dependencies): 
 
 Two palette tests require >=4.5:1 contrast for primary/muted/control/status/error/note text on all relevant palette surfaces and >=3:1 for field boundaries. The browser mock additionally measures computed foreground/background contrast on visible text in every tab, export textarea and review, tests hover and nearest per-window theme overrides, and checks both light and dark screenshots. It intentionally leaves the old background variable undefined while changing inherited core text colors, reproducing the failure environment. No new inventory/data logic was changed.
 
-## Next DM live test: v0.2.1 readability only
+## Theme-resolution follow-up
 
-1. Update to v0.2.1, return to the test world and press Ctrl+F5.
-2. Open AV Merchant Engine with the existing dark theme.
-3. Inspect Merchants, Item registry and Pools: headings, inputs, dropdowns, tables, buttons and footer should all be legible.
+Seven added tests cover explicit application preferences, the interface fallback, local overrides, native/browser fallback, the core.uiConfig reader, render-time palette stamping with preserved drafts/reviews, and a UI version marker matching the manifest. The browser mock explicitly sets application Dark with a light native wrapper, then exercises Appearance Light/Dark/Foundry setting with contrast checks and no writes. This simulates a failure configuration; it does not establish the exact cause in the DM's uninspected live DOM.
 
-Stop after this visual check. The earlier navigation/draft-preservation check and actual import/apply tests remain pending. v0.2.1 is not live-confirmed. No write is needed to check the fix.
+## Next DM live test: v0.2.2 readability only
+
+1. Update to v0.2.2, return to the test world and press Ctrl+F5.
+2. Open the workspace and confirm the header says UI v0.2.2.
+3. Confirm its badge says Dark. If it says Light, choose Appearance → Dark in the same header.
+4. Inspect text, fields, dropdowns and tables in all three tabs. No Apply is needed.
+
+Stop after readability is checked. Navigation/draft-preservation and actual import/apply tests remain pending. v0.2.2 is not live-confirmed.
 
 ## Distribution history
 

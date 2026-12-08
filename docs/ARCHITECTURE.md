@@ -23,7 +23,7 @@ The module now runs handwritten ES modules under `scripts/`. The three root-leve
 | `scripts/ui/workspace-controller.js` | Session drafts and review/apply orchestration using existing commands |
 | `scripts/ui/workspace-view.js` | Escaped HTML rendering with no writes |
 | `scripts/ui/workspace.js` | Native ApplicationV2 adapter, delegated events and drop-zone handling |
-| `styles/workspace.css` | Scoped workspace layout, colors and responsive panels |
+| `styles/workspace-theme.css` | Scoped workspace layout, colors and responsive panels |
 | Other `scripts/ui/` files | Preserved dialog workflows for existing API launchers |
 
 Catalogs, pools, profiles and inventory accessors are passed explicitly into the domain factories. Importing them does not access Foundry globals. Defaults are recreated per invocation, so changing one tool's local state cannot leak into later calls. The planner retains existing weighted randomness and insertion order; the executor does not draw again.
@@ -70,6 +70,10 @@ Search uses Item compendium indexes, up to 100 matches, with explicit errors for
 The native window lifecycle still needs the DM's actual Foundry test. Local browser tests use a small ApplicationV2 stand-in, not the licensed Foundry client.
 
 
-## Theme color ownership
+## Theme resolution and color ownership
 
-The workspace uses paired `--av-merchant-*` palette variables declared on `:root`, `.theme-light` and `.theme-dark`. Variables inherit from the nearest theme host so an application-level choice overrides a surrounding body theme. Core text/background variables are not mixed with unrelated light fallbacks. All visible content/form/table surfaces receive both foreground and background values; muted text uses an opaque tested color rather than lowered opacity. These namespaced variables do not restyle other Foundry windows. Browser and palette tests cover contrast independently of the inventory tests.
+`workspace-theme.js` reads the documented `core.uiConfig.colorScheme` preferences and resolves appearance on every render. Priority: local workspace Dark/Light selection, explicit application preference, interface fallback, native host class, browser color scheme. The reader tolerates unavailable settings so old mocks/clients still have a fallback. The original native wrapper class is not rewritten. See https://foundryvtt.com/api/v14/interfaces/foundry.GameUIConfiguration.html and https://foundryvtt.com/api/v14/classes/foundry.applications.settings.menus.UIConfig.html.
+
+The palette is stamped on the rendered content as `data-av-theme`, independently of an ancestor's theme class. Namespaced `--av-merchant-*` pairs are defined for that explicit element as well as normal theme hosts. This avoids the v0.2.1 class-inheritance assumption. Application markers are reinforced on the window element during HTML replacement. The session-local Appearance selector preserves reviews/drafts and does not write Foundry settings.
+
+The UI version badge identifies which render code loaded; a test requires it to match module.json. The new stylesheet path is `styles/workspace-theme.css`, preventing reuse of the old stylesheet URL after updating the manifest. Palette, resolver and browser tests separately cover color contrast, preference selection and actual DOM rendering under conflicting native classes. Native Foundry verification remains the DM's responsibility.

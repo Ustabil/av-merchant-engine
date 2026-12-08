@@ -1,7 +1,7 @@
 <!doctype html>
 <html>
   <head>
-    <link rel="stylesheet" href="/styles/workspace.css" />
+    <link rel="stylesheet" href="/styles/workspace-theme.css" />
     <style>
       body {
         margin: 20px;
@@ -28,136 +28,131 @@
   </head>
   <body>
     <script type="module">
-      import { WorkspaceController } from "/scripts/ui/workspace-controller.js";
-      import { createWorkspaceClass } from "/scripts/ui/workspace.js";
-      import { createLegacyCatalog } from "/scripts/data/defaults.js";
-      import { createInventoryAccess } from "/scripts/domain/inventory.js";
+      import { WorkspaceController } from '/scripts/ui/workspace-controller.js';
+      import { createWorkspaceClass } from '/scripts/ui/workspace.js';
+      import { createLegacyCatalog } from '/scripts/data/defaults.js';
+      import { createInventoryAccess } from '/scripts/domain/inventory.js';
       const catalog = createLegacyCatalog(),
         access = createInventoryAccess(catalog),
         clone = (value) => structuredClone(value);
       const data = {
-        _id: "healing",
-        name: "Potion of Healing",
-        type: "consumable",
-        system: { quantity: 2, price: { value: 50, denomination: "gp" } },
+        _id: 'healing',
+        name: 'Potion of Healing',
+        type: 'consumable',
+        system: { quantity: 2, price: { value: 50, denomination: 'gp' } },
         flags: {
           world: {
-            avMerchantOwner: "Actor.shop",
-            avMerchantSource: catalog["Potion of Healing"][0],
-          },
-        },
+            avMerchantOwner: 'Actor.shop',
+            avMerchantSource: catalog['Potion of Healing'][0]
+          }
+        }
       };
       const actor = {
-        id: "shop",
-        uuid: "Actor.shop",
-        name: "Test merchant",
-        documentName: "Actor",
+        id: 'shop',
+        uuid: 'Actor.shop',
+        name: 'Test merchant',
+        documentName: 'Actor',
         items: new Map(),
         getFlag: (scope, key) =>
-          scope === "item-piles"
-            ? { type: "merchant" }
-            : key === "avMerchantEngineV1"
-              ? engine
-              : [],
+          scope === 'item-piles' ? { type: 'merchant' } : key === 'avMerchantEngineV1' ? engine : []
       };
       const item = {
-        id: "healing",
+        id: 'healing',
         name: data.name,
         parent: actor,
         system: data.system,
         getFlag: (scope, key) => data.flags[scope]?.[key],
-        toObject: () => clone(data),
+        toObject: () => clone(data)
       };
       actor.items.set(item.id, item);
       let engine = {
         schema: 1,
         profile: {
-          id: "test",
-          name: "Test profile",
-          fixed: { "Potion of Healing": 10 },
+          id: 'test',
+          name: 'Test profile',
+          fixed: { 'Potion of Healing': 10 },
           random: [],
-          showcase: [],
+          showcase: []
         },
         managed: [
           {
             id: item.id,
             name: item.name,
-            kind: "fixed",
+            kind: 'fixed',
             pool: null,
-            signature: access.signature(item),
-          },
-        ],
+            signature: access.signature(item)
+          }
+        ]
       };
       const source = (name, id) => ({
         name,
-        uuid: "Compendium.test.items.Item." + id,
-        documentName: "Item",
-        type: "consumable",
-        pack: "test.items",
-        system: { price: { value: 20, denomination: "gp" } },
+        uuid: 'Compendium.test.items.Item.' + id,
+        documentName: 'Item',
+        type: 'consumable',
+        pack: 'test.items',
+        system: { price: { value: 20, denomination: 'gp' } },
         toObject: () => ({
           name,
-          type: "consumable",
-          system: { price: { value: 20, denomination: "gp" } },
-          flags: {},
-        }),
+          type: 'consumable',
+          system: { price: { value: 20, denomination: 'gp' } },
+          flags: {}
+        })
       });
       const sources = new Map(
-        ["tonic", "elixir"].map((id) => {
-          const item = source(id === "tonic" ? "New tonic" : "New elixir", id);
+        ['tonic', 'elixir'].map((id) => {
+          const item = source(id === 'tonic' ? 'New tonic' : 'New elixir', id);
           return [item.uuid, item];
-        }),
+        })
       );
       for (const [name, [uuid]] of Object.entries(catalog))
-        sources.set(uuid, { ...source(name, "legacy"), uuid });
+        sources.set(uuid, { ...source(name, 'legacy'), uuid });
       const pack = {
-        documentName: "Item",
-        collection: "test.items",
-        metadata: { label: "Test compendium" },
+        documentName: 'Item',
+        collection: 'test.items',
+        metadata: { label: 'Test compendium' },
         getIndex: async () =>
-          new Map([
-            ["tonic", { _id: "tonic", name: "New tonic", type: "consumable" }],
-          ]),
+          new Map([['tonic', { _id: 'tonic', name: 'New tonic', type: 'consumable' }]])
       };
       const runtime = {
         user: { isGM: true },
         journal: [],
         actors: new Map([[actor.id, actor]]),
         tables: [],
-        packs: new Map([[pack.collection, pack]]),
+        packs: new Map([[pack.collection, pack]])
       };
       window.writes = [];
       const services = {
+        themeConfig: () => window.coreTheme ?? {},
         authorize() {},
         runExclusive: (task) => task(),
         resolveUuid: async (uuid) => sources.get(uuid),
-        documentType: "document",
+        documentType: 'document',
         replacement: () => (value) => value,
         createJournal: async (payload) => {
           window.writes.push(payload);
           const flags = clone(payload.flags.world),
             doc = {
-              id: "j" + runtime.journal.length,
+              id: 'j' + runtime.journal.length,
               getFlag: (scope, key) => flags[key],
               setFlag: async (scope, key, value) => {
                 window.writes.push(value);
                 flags[key] = clone(value);
-              },
+              }
             };
           runtime.journal.push(doc);
           return doc;
         },
         createTable: async () => {
-          throw new Error("Not used");
-        },
+          throw new Error('Not used');
+        }
       };
       class MockApplication {
         constructor() {
-          this.frame = document.createElement("section");
-          this.frame.className = "application av-merchant-window";
+          this.frame = document.createElement('section');
+          this.frame.className = 'application av-merchant-window';
           document.body.append(this.frame);
-          this.element = document.createElement("section");
-          this.element.className = "window-content";
+          this.element = document.createElement('section');
+          this.element.className = 'window-content';
           this.frame.append(this.element);
         }
         async render() {

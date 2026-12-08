@@ -27,6 +27,7 @@ export class WorkspaceController {
     this.services = services;
     this.state = {
       tab: 'merchants',
+      appearance: 'auto',
       actorId: '',
       poolId: '',
       query: '',
@@ -222,6 +223,11 @@ export class WorkspaceController {
     }
   }
   async dispatch(action, value) {
+    if (action === 'appearance') {
+      assert(['auto', 'dark', 'light'].includes(value), 'Invalid appearance.');
+      this.state.appearance = value;
+      return;
+    }
     if (action === 'tab') {
       assert(['merchants', 'registry', 'pools'].includes(value), 'Unknown tab.');
       this.state.tab = value;

@@ -1,3 +1,4 @@
+import { readFoundryTheme } from './ui/workspace-theme.js';
 import { WorkspaceController } from './ui/workspace-controller.js';
 import { createWorkspaceClass } from './ui/workspace.js';
 import { merchantEngine } from './ui/merchant-engine.js';
@@ -69,6 +70,7 @@ Hooks.once('ready', () => {
       if (!workspace) {
         const controller = new WorkspaceController(game, {
           authorize: () => authorizeRuntime(game),
+          themeConfig: () => readFoundryTheme(game.settings),
           runExclusive: workspaceTask,
           resolveUuid: (uuid) => fromUuid(uuid),
           createJournal: (payload) => JournalEntry.create(payload),

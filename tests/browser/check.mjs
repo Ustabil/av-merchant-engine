@@ -128,7 +128,10 @@ for (const theme of ['theme-light', 'theme-dark']) {
   await page.getByRole('button', { name: 'Back to draft' }).click();
 }
 // A per-window choice must take precedence over the surrounding body theme.
-await page.evaluate(() => window.app.frame.classList.add('theme-light'));
+await page.evaluate(async () => {
+  window.app.frame.classList.add('theme-light');
+  await window.app.render();
+});
 assert.equal(
   await page
     .locator('.av-workspace')
@@ -136,10 +139,11 @@ assert.equal(
   'light'
 );
 await checkContrast();
-await page.evaluate(() => {
+await page.evaluate(async () => {
   document.body.className = 'theme-light';
   window.app.frame.classList.remove('theme-light');
   window.app.frame.classList.add('theme-dark');
+  await window.app.render();
 });
 assert.equal(
   await page
@@ -148,6 +152,32 @@ assert.equal(
   'dark'
 );
 await checkContrast();
+// Reproduce the user's report: explicit Dark setting, but a light application wrapper.
+await page.evaluate(async () => {
+  document.body.className = 'theme-light';
+  window.app.frame.classList.remove('theme-dark');
+  window.app.frame.classList.add('theme-light');
+  window.coreTheme = { applications: 'dark', interface: 'light' };
+  await window.app.render();
+});
+assert.equal(await page.locator('.av-workspace').getAttribute('data-av-theme'), 'dark');
+await checkContrast();
+await page.screenshot({ path: '/tmp/av-merchant-workspace-explicit-dark.png', fullPage: true });
+await page.locator('[data-appearance]').selectOption('light');
+await page.waitForFunction(
+  () => document.querySelector('.av-workspace').dataset.avTheme === 'light'
+);
+await checkContrast();
+await page.locator('[data-appearance]').selectOption('dark');
+await page.waitForFunction(
+  () => document.querySelector('.av-workspace').dataset.avTheme === 'dark'
+);
+await checkContrast();
+await page.locator('[data-appearance]').selectOption('auto');
+await page.waitForFunction(
+  () => document.querySelector('.av-workspace').dataset.avTheme === 'dark'
+);
+assert.equal(await page.evaluate(() => window.writes.length), 0);
 await page.screenshot({ path: '/tmp/av-merchant-workspace.png', fullPage: true });
 await page.getByRole('button', { name: 'Review import', exact: true }).click();
 await page.getByRole('button', { name: 'Apply reviewed changes' }).click();

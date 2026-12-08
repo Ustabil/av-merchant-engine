@@ -2,7 +2,7 @@
   "id": "av-merchant-engine",
   "title": "AV Merchant Engine",
   "description": "GM tools for merchant inventory, item registries and weighted pools. Experimental module port.",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "compatibility": {
     "minimum": "14",
     "maximum": "14"
@@ -42,9 +42,9 @@
   },
   "url": "https://github.com/Ustabil/av-merchant-engine",
   "manifest": "https://raw.githubusercontent.com/Ustabil/av-merchant-engine/main/module.json",
-  "download": "https://github.com/Ustabil/av-merchant-engine/releases/download/v0.2.1/av-merchant-engine.zip",
+  "download": "https://github.com/Ustabil/av-merchant-engine/releases/download/v0.2.2/av-merchant-engine.zip",
   "bugs": "https://github.com/Ustabil/av-merchant-engine/issues",
   "styles": [
-    "styles/workspace.css"
+    "styles/workspace-theme.css"
   ]
 }

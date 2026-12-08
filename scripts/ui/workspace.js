@@ -1,3 +1,4 @@
+import { resolveWorkspaceTheme, hostTheme } from './workspace-theme.js';
 import { renderWorkspace } from './workspace-view.js';
 
 export function createWorkspaceClass(ApplicationV2) {
@@ -14,9 +15,17 @@ export function createWorkspaceClass(ApplicationV2) {
     }
     async _renderHTML() {
       this.controller.services.authorize();
+      this.controller.state.resolvedTheme = resolveWorkspaceTheme({
+        preference: this.controller.state.appearance,
+        core: this.controller.services.themeConfig?.() ?? {},
+        host: hostTheme(this.element, globalThis.document),
+        systemDark: globalThis.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
+      });
       return renderWorkspace(this.controller);
     }
     _replaceHTML(result, content) {
+      this.element?.classList?.add('av-merchant-window');
+      if (this.element?.dataset) this.element.dataset.avTheme = this.controller.state.resolvedTheme;
       content.innerHTML = result;
       content.onclick = (event) => {
         const button = event.target.closest('[data-av-action]');
@@ -35,7 +44,8 @@ export function createWorkspaceClass(ApplicationV2) {
       };
       content.onchange = (event) => {
         const input = event.target;
-        if (input.dataset.avSelect) void this.act(input.dataset.avSelect, input.value);
+        if (input.dataset.appearance) void this.act('appearance', input.value);
+        else if (input.dataset.avSelect) void this.act(input.dataset.avSelect, input.value);
         else if (input.dataset.management && input.value)
           void this.act('manage', { id: input.dataset.management, op: input.value });
         else if (input.dataset.field)

@@ -1,3 +1,4 @@
+import { WORKSPACE_UI_VERSION } from './workspace-theme.js';
 import { esc as escape, FLAG, SCOPE } from '../domain/common.js';
 import { registryIdentity, itemKey } from '../domain/item-import.js';
 const esc = (value) => escape(value ?? '');
@@ -28,7 +29,7 @@ export function workspaceBody(controller) {
 }
 export function renderWorkspace(controller) {
   const state = controller.state;
-  return `<div class="av-workspace"><header class="av-heading"><div><p class="av-eyebrow">AV MERCHANT ENGINE</p><h1>Merchant workspace</h1><p>Manage stock, build item collections and prepare changes.</p></div><span class="av-badge">GM tools</span></header><nav class="av-tabs" aria-label="Workspace">${[
+  return `<div class="av-workspace" data-av-theme="${state.resolvedTheme ?? 'light'}"><header class="av-heading"><div><p class="av-eyebrow">AV MERCHANT ENGINE</p><h1>Merchant workspace</h1><p>Manage stock, build item collections and prepare changes.</p></div><div class="av-appearance"><span class="av-badge">UI v${WORKSPACE_UI_VERSION} · ${state.resolvedTheme === 'dark' ? 'Dark' : 'Light'}</span><label>Appearance<select data-appearance="true"><option value="auto" ${state.appearance === 'auto' ? 'selected' : ''}>Foundry setting</option><option value="dark" ${state.appearance === 'dark' ? 'selected' : ''}>Dark</option><option value="light" ${state.appearance === 'light' ? 'selected' : ''}>Light</option></select></label></div></header><nav class="av-tabs" aria-label="Workspace">${[
     ['merchants', 'Merchants'],
     ['registry', 'Item registry'],
     ['pools', 'Pools']
