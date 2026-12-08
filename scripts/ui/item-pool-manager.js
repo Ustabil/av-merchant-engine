@@ -1,11 +1,13 @@
+import { preparePoolEdit, savePool } from '../domain/pool-commands.js';
+import { preparePoolTable, createPoolTable } from '../domain/table-commands.js';
 import { createPoolData } from '../storage/pool-data.js';
-import { own, assert as check } from '../domain/common.js';
+import { assert as check } from '../domain/common.js';
 
 export async function itemPools() {
  const FLAG = 'avItemPoolsV1';
- const TITLE = 'AV – Item Pools';
  const {DialogV2} = foundry.applications.api;
- const {locate,loadCatalog,validate,checkProfiles,resolve} = createPoolData(game, uuid => fromUuid(uuid));
+ const poolData = createPoolData(game, uuid => fromUuid(uuid));
+ const {locate,loadCatalog,validate,resolve} = poolData;
   const esc = s => String(s ?? "").replace(
     /[&<>"']/g,
     c => ({
@@ -174,52 +176,8 @@ ${esc(JSON.stringify(state,null,2))}
 
     if (request.op === "table") {
 
-      check(
-        old,
-        "Select a saved pool first."
-      );
-
-      const docs = await resolve(old,catalog);
-
-      const name = `AV – Pool – ${old.id}`;
-
-      check(
-        !game.tables.some(t=>t.name===name),
-        `Table already exists: ${name}. Rename it to preserve the old snapshot before generating another.`
-      );
-
-      let max = 0;
-
-      const results = old.entries.map(r=>{
-
-        const min = max+1;
-
-        max += r.weight;
-
-        return {
-
-          type:CONST.TABLE_RESULT_TYPES.DOCUMENT,
-
-          documentUuid:catalog[r.name][0],
-
-          name:r.name,
-
-          img:docs.get(r.name).img,
-
-          range:[min,max],
-
-          weight:r.weight,
-
-          drawn:false,
-
-          flags:{
-            world:{
-              avPoolId:old.id,
-              avPriceGp:catalog[r.name][1]
-            }
-          }
-        };
-      });
+      const tablePlan = await preparePoolTable({old,catalog},{resolve,tables:game.tables,documentType:CONST.TABLE_RESULT_TYPES.DOCUMENT});
+      const {name,max,results} = tablePlan;
 
       const yes = await DialogV2.confirm({
 
@@ -248,41 +206,7 @@ ${esc(JSON.stringify(state,null,2))}
 
       if (!yes) return;
 
-      unchanged();
-
-      check(
-        !game.tables.some(t=>t.name===name),
-        "Table name now exists."
-      );
-
-      const table = await RollTable.create({
-
-        name,
-
-        formula:`1d${max}`,
-
-        description:
-          `Snapshot of AV item pool ${old.id}. Not automatically synced.`,
-
-        replacement:false,
-
-        displayRoll:false,
-
-        ownership:{default:0},
-
-        results
-      });
-
-      check(
-        table?.results.size===results.length &&
-        results.every(r=>
-          table.results.some(x=>
-            x.documentUuid===r.documentUuid &&
-            JSON.stringify(x.range)===JSON.stringify(r.range)
-          )
-        ),
-        "Table verification failed; inspect created table."
-      );
+      await createPoolTable(tablePlan,unchanged,game.tables,payload => RollTable.create(payload));
 
       ui.notifications.info(`Created ${name}`);
 
@@ -403,39 +327,7 @@ ${esc(JSON.stringify(state,null,2))}
     // 8. VALIDATE EDITED POOL
     // ========================================
 
-    check(
-      edited.entries.every(r=>
-        Number.isInteger(r.weight) &&
-        r.weight>=0 &&
-        r.weight<=1000
-      ),
-      "Weights must be integers 0–1000."
-    );
-
-    const p = {
-      ...edited,
-      entries:edited.entries.filter(
-        r=>r.weight>0
-      )
-    };
-
-    check(
-      old
-        ? p.id===old.id
-        : !ids.has(p.id),
-      "Pool ID already exists or changed."
-    );
-
-    validate(p,catalog);
-
-    checkProfiles(p);
-
-    await resolve(p,catalog);
-
-    const total = p.entries.reduce(
-      (s,r)=>s+r.weight,
-      0
-    );
+    const {p,total} = await preparePoolEdit({edited,old,ids,catalog},poolData);
 
     // ========================================
     // 9. PREVIEW
@@ -482,53 +374,7 @@ ${esc(JSON.stringify(state,null,2))}
     // 10. SAVE
     // ========================================
 
-    unchanged();
-
-    checkProfiles(p);
-
-    const next = {
-
-      schema:1,
-
-      pools:old
-
-        ? state.pools.map(
-            x=>x.id===p.id?p:x
-          )
-
-        : [...state.pools,p]
-    };
-
-    const target = journal ??
-
-      await JournalEntry.create({
-
-        name:TITLE,
-
-        ownership:{default:0},
-
-        flags:{
-          world:{
-            [FLAG]:next
-          }
-        }
-      });
-
-    if (journal) {
-
-      await target.setFlag(
-        "world",
-        FLAG,
-        next
-      );
-    }
-
-    check(
-      JSON.stringify(
-        target.getFlag("world",FLAG)
-      )===JSON.stringify(next),
-      "Pool readback failed."
-    );
+    await savePool({journal,state,old,p,unchanged},poolData,payload => JournalEntry.create(payload));
 
     ui.notifications.info(
       `Saved ${p.label}: ${p.entries.length} items, weight ${total}.`

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.3 — 2026-12-08 (experimental refactor, pending live test)
+
+- Extract registry addition preflight/save, pool edit preflight/save and RollTable plan/create/verification into domain commands.
+- Inject document creation and source resolution; preserve existing previews, journal/state checks, source checks, actor-capacity checks, weights/ranges and readback errors.
+- Add 35 original-source differential scenarios; 91 local tests in total.
+- Record DM confirmation of profile-name editing on v0.1.2. Existing dialogs and all world flag schemas remain unchanged.
+
 ## 0.1.2 — 2026-12-08 (experimental refactor, pending live test)
 
 - Extract profile-edit planning/save, protection save and selected-item adopt/release/cleanup preparation/apply into explicit domain commands.

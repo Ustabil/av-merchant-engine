@@ -6,9 +6,11 @@ The DM reported startup/open/cancel working as expected and subsequently confirm
 
 The DM subsequently confirmed Restock on v0.1.1.
 
-## Local checks for v0.1.2
+The DM confirmed profile-name-only editing on v0.1.2.
 
-56 syntax, characterization, unit and mock tests cover:
+## Local checks for v0.1.3
+
+91 syntax, characterization, unit and mock tests cover:
 
 - Original macro hashes/syntax; module entry points; lifecycle registration and access/overlap guards.
 - Catalog, pool and profile parity with original source, malformed data, duplicate journals/names/UUIDs, reserved identifiers, fresh defaults, actor slot requirements and missing/renamed sources.
@@ -17,16 +19,18 @@ The DM subsequently confirmed Restock on v0.1.1.
 - Executor parity for success, stale state, newly protected stock, partial creation, update failure and deletion failure; reviewed choices preserved and replacement creation precedes removal.
 - Merchant dialog parity for Restock, cancellation, stale state, missing source and read-only bulk preview, including preview HTML, write calls, saved state and error reporting.
 
-`npm test` runs the suite. For explicit individual test output, run `node tests/<name>.test.mjs`. `npm run package` validates module JavaScript syntax and creates an allowlisted ZIP. These are local/mock checks, not Foundry live tests. Registry/pool write flows do not yet have full mock integration coverage. The added 30 scenarios compare profile/protection/adopt/release/cleanup confirmations, writes, saved state and errors against the unchanged original macro. They include rename-only editing, reclassification, cancellation, stale state, absent replacement operator, bad readback, duplicate/unverified/missing sources, protected/untagged/container cleanup, and item/actor/deletion failures. Partial writes are reported without rollback.
+`npm test` runs the suite. For explicit individual test output, run `node tests/<name>.test.mjs`. `npm run package` validates module JavaScript syntax and creates an allowlisted ZIP. These are local/mock checks, not Foundry live tests. The added 30 scenarios compare profile/protection/adopt/release/cleanup confirmations, writes, saved state and errors against the unchanged original macro. They include rename-only editing, reclassification, cancellation, stale state, absent replacement operator, bad readback, duplicate/unverified/missing sources, protected/untagged/container cleanup, and item/actor/deletion failures. Partial writes are reported without rollback.
 
-## Next DM live test: v0.1.2 profile name only
+The additional 35 registry/pool/table scenarios compare preview HTML, write payloads, saved data and errors against the original macros. Coverage includes new and existing journals (preserving previous entries/pools), cancellation, stale or newly appearing journals, changed registry prices, actor capacity changed after preview, duplicate names/UUIDs, invalid prices/weights, empty selection, missing/renamed sources, table-name collisions, weighted result ranges, write failures and bad readback. Document mocks model the v14 `document` table-result type. No test writes to a real Foundry world.
 
-1. Back up a disposable test world, update to v0.1.2 and reload.
-2. On a copied test merchant, open Edit Profile / Inventory Status and change only the profile name.
-3. Verify the preview lists the name change and no inventory or management changes, then save.
-4. Reopen the editor to confirm the name persists. Inventory quantities and management roles must be unchanged.
+## Next DM live test: v0.1.3 create one test pool
 
-Stop after this one test and report errors before testing other writes. This version is not live-confirmed. Bulk apply remains unavailable.
+1. Back up a disposable test world, update to v0.1.3 and reload.
+2. Open AV Merchant Engine → Item Pools → Create / Edit Pool, selecting New pool.
+3. Use an unused ID such as `refactorTest013`, a display name such as `Refactor test`, and weight 1 on exactly one registered item with an accessible source. Leave other weights at 0.
+4. Review and save. Reopen the pool and confirm its ID, label and single entry/weight persist.
+
+Stop after this one test and report errors before other writes. This version is not live-confirmed. Merchant inventory and existing RollTables should be unchanged. Bulk apply remains unavailable.
 
 ## Distribution history
 

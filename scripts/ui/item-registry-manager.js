@@ -1,3 +1,4 @@
+import { prepareRegistryAdditions, saveRegistry } from '../domain/registry-commands.js';
 import { locateRegistry } from '../storage/registry-data.js';
 import { createLegacyCatalog } from '../data/defaults.js';
 
@@ -5,8 +6,6 @@ export async function itemRegistry() {
 
     // AV Item Registry Manager v0.2a
 
-    const FLAG = "avItemRegistryV1";
-    const TITLE = "AV – Item Registry";
     const { DialogV2 } = foundry.applications.api;
 
     const esc = s => String(s ?? "").replace(
@@ -344,41 +343,7 @@ export async function itemRegistry() {
             // 6. VALIDATE REGISTRY ADDITIONS
             // ========================================
 
-            const newEntries = [];
-
-            for (const r of chosen) {
-
-                check(
-                    Number.isSafeInteger(r.price) &&
-                    r.price > 0,
-                    `Invalid whole-GP price: ${r.name}`
-                );
-
-                check(
-                    !known.has(key(r.name)) &&
-                    !knownUUIDs.has(r.uuid),
-                      `Duplicate name or UUID: ${r.name}`
-                );
-
-                known.add(key(r.name));
-                knownUUIDs.add(r.uuid);
-
-                const item = await fromUuid(r.uuid);
-
-                check(
-                    item?.documentName === "Item" &&
-                    item.name === r.name,
-                    `Source changed: ${r.name}`
-                );
-
-                const {
-                    exists,
-                    defaultPrice,
-                    ...entry
-                } = r;
-
-                newEntries.push(entry);
-            }
+            const newEntries = await prepareRegistryAdditions(chosen,known,knownUUIDs,uuid => fromUuid(uuid));
 
             // ========================================
             // 7. PREVIEW AND SAVE
@@ -412,44 +377,7 @@ export async function itemRegistry() {
 
             if (!yes) return;
 
-            const current = locate();
-
-            check(
-                current.journal?.id === journal?.id &&
-                JSON.stringify(current.state) === before,
-                  "Registry changed. Run again."
-            );
-
-            const next = {
-                schema:1,
-                entries:[
-                    ...state.entries,
-                    ...newEntries
-                ]
-            };
-
-            const target = journal
-            ? journal
-            : await JournalEntry.create({
-                name:TITLE,
-                ownership:{default:0},
-                flags:{
-                    world:{
-                        [FLAG]:next
-                    }
-                }
-            });
-
-            if (journal) {
-                await target.setFlag("world",FLAG,next);
-            }
-
-            check(
-                JSON.stringify(
-                    target.getFlag("world",FLAG)?.entries
-                ) === JSON.stringify(next.entries),
-                  "Registry readback failed."
-            );
+            const next = await saveRegistry({journal,state,before,newEntries},locate,payload => JournalEntry.create(payload));
 
             console.table(newEntries.map(r => ({
                 name:r.name,

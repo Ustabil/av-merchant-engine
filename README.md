@@ -2,7 +2,7 @@
 
 Experimental Foundry VTT module port of three existing GM macros. Public development repository. No Foundry world data or compendium documents are included.
 
-Target: Foundry 14.370, D&D5e 6.1.2, Item Piles 3.3.4 and itempilesdnd5e 1.1.0. Both modules are required. The DM confirmed startup/cancellation and Restock on v0.1.0. The DM also confirmed Restock on v0.1.1. The v0.1.2 command extraction requires its own live check.
+Target: Foundry 14.370, D&D5e 6.1.2, Item Piles 3.3.4 and itempilesdnd5e 1.1.0. Both modules are required. The DM confirmed startup/cancellation and Restock on v0.1.0. The DM also confirmed Restock on v0.1.1. The DM confirmed profile-name editing on v0.1.2. The v0.1.3 registry/pool/table extraction requires its own live check.
 
 ## Build and check
 
