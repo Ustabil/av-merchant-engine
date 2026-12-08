@@ -25,6 +25,7 @@ await page.route('http://av.test/**', async (route) => {
 await page.goto('http://av.test/');
 await page.waitForFunction(() => window.ready);
 await page.locator('[data-av-select=actor]').selectOption('shop');
+assert.equal(await page.getByRole('button', { name: 'Close workspace' }).isEnabled(), true);
 await page.locator('[data-field="profile:name"]').fill('Retained draft');
 await page.getByRole('button', { name: 'Item registry', exact: true }).click();
 await page.locator('[data-field=query]').fill('tonic');
@@ -189,5 +190,30 @@ assert.equal(await page.evaluate(() => window.writes.length), 2);
 assert.deepEqual(errors, []);
 console.log(
   'Browser mock passed: navigation, preserved drafts, search, drag/drop, Back, registry and pool save; light/dark theme contrast and per-window overrides; no page errors.'
+);
+assert.equal(await page.getByRole('button', { name: 'Close workspace' }).isEnabled(), true);
+await page.getByRole('button', { name: 'Close workspace' }).click();
+assert.equal(await page.evaluate(() => window.app.rendered), false);
+await page.evaluate(() => window.app.render());
+await page.getByRole('button', { name: 'Item registry', exact: true }).click();
+await page.evaluate(() => {
+  const pack = window.controller.runtime.packs.get('test.items');
+  pack.getIndex = () =>
+    new Promise((resolve) => {
+      window.releaseSearch = () => resolve(new Map());
+    });
+});
+await page.getByRole('button', { name: 'Search', exact: true }).click();
+await page.waitForFunction(() => typeof window.releaseSearch === 'function');
+assert.equal(await page.getByRole('button', { name: 'Close workspace' }).isEnabled(), true);
+await page.getByRole('button', { name: 'Close workspace' }).click();
+await page.evaluate(() => window.releaseSearch());
+await page.waitForFunction(() => !window.controller.busy);
+assert.equal(await page.evaluate(() => window.app.rendered), false);
+await page.evaluate(() => window.app.render());
+assert.equal(await page.locator('[data-field=query]').inputValue(), 'tonic');
+assert.equal(await page.evaluate(() => window.writes.length), 2);
+console.log(
+  'Native-frame mock: close remains enabled after navigation and during async search; close/reopen preserves drafts.'
 );
 await browser.close();

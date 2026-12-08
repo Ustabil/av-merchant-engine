@@ -535,3 +535,59 @@ test('merchant type changed after preview is rejected before writing', async () 
   await assert.rejects(controller.perform('apply'), /no longer available/);
   assert.equal(writes.length, 0);
 });
+test('action lock only disables workspace controls, never native frame buttons', async () => {
+  const { controller } = fixture();
+  const closeButton = { disabled: false },
+    field = { disabled: false };
+  class MockApplication {
+    rendered = true;
+    element = {
+      querySelectorAll: (selector) =>
+        selector.startsWith('.av-workspace ') ? [field] : [field, closeButton],
+      querySelector: () => null
+    };
+    async render() {
+      field.disabled = false;
+      return this;
+    }
+  }
+  const App = createWorkspaceClass(MockApplication),
+    app = new App(controller);
+  await app.act('tab', 'registry');
+  assert.equal(closeButton.disabled, false);
+  await app.act('tab', 'pools');
+  assert.equal(closeButton.disabled, false);
+  assert.equal(field.disabled, false);
+});
+test('frame close remains enabled while workspace search is pending', async () => {
+  const { controller, pack } = fixture();
+  controller.edit('query', 'tonic');
+  let release;
+  pack.getIndex = () =>
+    new Promise((resolve) => {
+      release = resolve;
+    });
+  const closeButton = { disabled: false },
+    field = { disabled: false };
+  class MockApplication {
+    rendered = true;
+    element = {
+      querySelectorAll: (selector) =>
+        selector.startsWith('.av-workspace ') ? [field] : [field, closeButton],
+      querySelector: () => null
+    };
+    async render() {
+      field.disabled = false;
+      return this;
+    }
+  }
+  const App = createWorkspaceClass(MockApplication),
+    app = new App(controller);
+  const pending = app.act('search');
+  assert.equal(field.disabled, true);
+  assert.equal(closeButton.disabled, false);
+  app.rendered = false;
+  release(new Map());
+  await pending;
+  assert.equal(closeButton.disabled, false);
+});

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3 — 2026-12-08 (window-control fix, pending live confirmation)
+
+- Restrict the busy-state lock to inputs/selects/textareas/buttons inside `.av-workspace`, leaving Foundry header controls enabled.
+- Fix the close button becoming permanently disabled after any workspace action because only the content was re-rendered.
+- Model a persistent frame/header and replaceable content in the browser fixture; test close after navigation and during an asynchronous search, plus draft retention on reopen.
+- Add two regression tests (134 local tests total). No inventory, planning, import or persistence behavior changes.
+- Record DM confirmation that v0.2.2 dark appearance is readable.
+
 ## 0.2.2 — 2026-12-08 (explicit theme resolution, pending live confirmation)
 
 - Read Foundry v14 core.uiConfig colorScheme preferences on render rather than relying only on inherited theme classes.

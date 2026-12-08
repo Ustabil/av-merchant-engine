@@ -75,17 +75,25 @@ export function createWorkspaceClass(ApplicationV2) {
         }
       };
       if (this.controller.busy)
-        content.querySelectorAll('input,select,button').forEach((input) => {
-          input.disabled = true;
-        });
+        content
+          .querySelectorAll(
+            '.av-workspace input, .av-workspace select, .av-workspace textarea, .av-workspace button'
+          )
+          .forEach((input) => {
+            input.disabled = true;
+          });
     }
     async act(action, value) {
       if (this.controller.busy) return;
       try {
         const operation = this.controller.perform(action, value);
-        this.element?.querySelectorAll('input,select,button').forEach((input) => {
-          input.disabled = true;
-        });
+        this.element
+          ?.querySelectorAll(
+            '.av-workspace input, .av-workspace select, .av-workspace textarea, .av-workspace button'
+          )
+          .forEach((input) => {
+            input.disabled = true;
+          });
         const status = this.element?.querySelector('.av-status');
         if (status) status.textContent = 'Working…';
         await operation;

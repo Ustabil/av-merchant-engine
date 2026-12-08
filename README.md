@@ -2,7 +2,7 @@
 
 Experimental Foundry VTT module port of three existing GM macros. Public development repository. No Foundry world data or compendium documents are included.
 
-Target: Foundry 14.370, D&D5e 6.1.2, Item Piles 3.3.4 and itempilesdnd5e 1.1.0. Both modules are required. The DM confirmed startup/cancellation and Restock on v0.1.0. The DM also confirmed Restock on v0.1.1. The DM confirmed profile-name editing on v0.1.2. The DM confirmed pool creation/reopening on v0.1.3. The DM confirmed the v0.2.0 workspace opens after a hard refresh and reported dark-theme contrast problems. v0.2.1 remained unreadable in the live client. v0.2.2 adds explicit Foundry theme resolution and a local Appearance selector; live confirmation is pending.
+Target: Foundry 14.370, D&D5e 6.1.2, Item Piles 3.3.4 and itempilesdnd5e 1.1.0. Both modules are required. The DM confirmed startup/cancellation and Restock on v0.1.0. The DM also confirmed Restock on v0.1.1. The DM confirmed profile-name editing on v0.1.2. The DM confirmed pool creation/reopening on v0.1.3. The DM confirmed the v0.2.0 workspace opens after a hard refresh and reported dark-theme contrast problems. v0.2.1 remained unreadable in the live client. The DM confirmed v0.2.2 is readable. v0.2.3 fixes the native close control after workspace actions; live close/reopen confirmation is pending.
 
 ## Build and check
 

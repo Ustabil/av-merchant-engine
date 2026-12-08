@@ -43,9 +43,9 @@
         flags: {
           world: {
             avMerchantOwner: 'Actor.shop',
-            avMerchantSource: catalog['Potion of Healing'][0]
-          }
-        }
+            avMerchantSource: catalog['Potion of Healing'][0],
+          },
+        },
       };
       const actor = {
         id: 'shop',
@@ -54,7 +54,11 @@
         documentName: 'Actor',
         items: new Map(),
         getFlag: (scope, key) =>
-          scope === 'item-piles' ? { type: 'merchant' } : key === 'avMerchantEngineV1' ? engine : []
+          scope === 'item-piles'
+            ? { type: 'merchant' }
+            : key === 'avMerchantEngineV1'
+              ? engine
+              : [],
       };
       const item = {
         id: 'healing',
@@ -62,7 +66,7 @@
         parent: actor,
         system: data.system,
         getFlag: (scope, key) => data.flags[scope]?.[key],
-        toObject: () => clone(data)
+        toObject: () => clone(data),
       };
       actor.items.set(item.id, item);
       let engine = {
@@ -72,7 +76,7 @@
           name: 'Test profile',
           fixed: { 'Potion of Healing': 10 },
           random: [],
-          showcase: []
+          showcase: [],
         },
         managed: [
           {
@@ -80,9 +84,9 @@
             name: item.name,
             kind: 'fixed',
             pool: null,
-            signature: access.signature(item)
-          }
-        ]
+            signature: access.signature(item),
+          },
+        ],
       };
       const source = (name, id) => ({
         name,
@@ -95,14 +99,14 @@
           name,
           type: 'consumable',
           system: { price: { value: 20, denomination: 'gp' } },
-          flags: {}
-        })
+          flags: {},
+        }),
       });
       const sources = new Map(
         ['tonic', 'elixir'].map((id) => {
           const item = source(id === 'tonic' ? 'New tonic' : 'New elixir', id);
           return [item.uuid, item];
-        })
+        }),
       );
       for (const [name, [uuid]] of Object.entries(catalog))
         sources.set(uuid, { ...source(name, 'legacy'), uuid });
@@ -111,14 +115,16 @@
         collection: 'test.items',
         metadata: { label: 'Test compendium' },
         getIndex: async () =>
-          new Map([['tonic', { _id: 'tonic', name: 'New tonic', type: 'consumable' }]])
+          new Map([
+            ['tonic', { _id: 'tonic', name: 'New tonic', type: 'consumable' }],
+          ]),
       };
       const runtime = {
         user: { isGM: true },
         journal: [],
         actors: new Map([[actor.id, actor]]),
         tables: [],
-        packs: new Map([[pack.collection, pack]])
+        packs: new Map([[pack.collection, pack]]),
       };
       window.writes = [];
       const services = {
@@ -137,29 +143,41 @@
               setFlag: async (scope, key, value) => {
                 window.writes.push(value);
                 flags[key] = clone(value);
-              }
+              },
             };
           runtime.journal.push(doc);
           return doc;
         },
         createTable: async () => {
           throw new Error('Not used');
-        }
+        },
       };
       class MockApplication {
         constructor() {
           this.frame = document.createElement('section');
           this.frame.className = 'application av-merchant-window';
           document.body.append(this.frame);
-          this.element = document.createElement('section');
-          this.element.className = 'window-content';
-          this.frame.append(this.element);
+          this.element = this.frame;
+          this.header = document.createElement('header');
+          this.header.className = 'window-header';
+          this.header.innerHTML =
+            '<button type="button" aria-label="Close workspace">×</button>';
+          this.header.querySelector('button').onclick = () => this.close();
+          this.content = document.createElement('section');
+          this.content.className = 'window-content';
+          this.frame.append(this.header, this.content);
         }
         async render() {
-          this._replaceHTML(await this._renderHTML(), this.element);
+          this.rendered = true;
+          this.frame.hidden = false;
+          this._replaceHTML(await this._renderHTML(), this.content);
           return this;
         }
       }
+      MockApplication.prototype.close = function () {
+        this.rendered = false;
+        this.frame.hidden = true;
+      };
       window.controller = new WorkspaceController(runtime, services);
       const App = createWorkspaceClass(MockApplication);
       window.app = new App(window.controller);

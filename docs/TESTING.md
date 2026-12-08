@@ -14,9 +14,11 @@ The DM confirmed v0.2.0 opens after Ctrl+F5 cleared cached code, then reported u
 
 The DM reported v0.2.1 remained light/unreadable with Dark selected in Foundry. The CSS-only theme tests did not establish successful live theme resolution.
 
-## Local checks for v0.2.2
+The DM confirmed v0.2.2 dark appearance is readable, then reported the native close button becoming disabled after navigation.
 
-132 syntax, characterization, unit and mock tests cover:
+## Local checks for v0.2.3
+
+134 syntax, characterization, unit and mock tests cover:
 
 - Original macro hashes/syntax; module entry points; lifecycle registration and access/overlap guards.
 - Catalog, pool and profile parity with original source, malformed data, duplicate journals/names/UUIDs, reserved identifiers, fresh defaults, actor slot requirements and missing/renamed sources.
@@ -45,14 +47,18 @@ Two palette tests require >=4.5:1 contrast for primary/muted/control/status/erro
 
 Seven added tests cover explicit application preferences, the interface fallback, local overrides, native/browser fallback, the core.uiConfig reader, render-time palette stamping with preserved drafts/reviews, and a UI version marker matching the manifest. The browser mock explicitly sets application Dark with a light native wrapper, then exercises Appearance Light/Dark/Foundry setting with contrast checks and no writes. This simulates a failure configuration; it does not establish the exact cause in the DM's uninspected live DOM.
 
-## Next DM live test: v0.2.2 readability only
+## Native frame regression
 
-1. Update to v0.2.2, return to the test world and press Ctrl+F5.
-2. Open the workspace and confirm the header says UI v0.2.2.
-3. Confirm its badge says Dark. If it says Light, choose Appearance → Dark in the same header.
-4. Inspect text, fields, dropdowns and tables in all three tabs. No Apply is needed.
+The browser fixture now has a persistent header/close button, with `app.element` pointing to the complete frame and `_replaceHTML` receiving only the separate content node. Two unit regressions assert header controls remain enabled after navigation and during an async search. The browser mock clicks X after navigation, reopens, then closes during an intentionally pending search; completion does not reopen the window, and the search draft remains on the next open. Inventory/registry/pool behavior is unchanged. These mocks do not constitute a native Foundry test.
 
-Stop after readability is checked. Navigation/draft-preservation and actual import/apply tests remain pending. v0.2.2 is not live-confirmed.
+## Next DM live test: v0.2.3 close and reopen
+
+1. Update to v0.2.3 and press Ctrl+F5. Confirm UI v0.2.3 in the header.
+2. Select a test merchant and edit its profile name without saving.
+3. Switch between the three tabs, then click X in the window header.
+4. Reopen the workspace. X should remain usable and the selected merchant/name draft should remain.
+
+No Apply is needed. v0.2.3 is not live-confirmed. Actual import/apply tests remain pending.
 
 ## Distribution history
 
