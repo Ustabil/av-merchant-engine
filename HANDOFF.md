@@ -1,0 +1,48 @@
+# AV Merchant Engine — Codex handoff
+
+## Starting point
+
+The DM's current Foundry macro contents are the authoritative implementation. Export/copy all three verbatim into the repository before changing anything:
+
+- `macros/merchant-engine.js` (AV – Merchant Engine)
+- `macros/item-registry-manager.js` (AV – Item Registry Manager)
+- `macros/item-pool-manager.js` (AV – Item Pool Manager)
+
+Last confirmed working milestone: v0.5a bulk preview. The v0.5b bulk apply patch was proposed, but may be partially installed; inspect the actual source to determine this. The DM reported the actual UI section header is `// 6. GM USER INTERFACE`, not `// 5. GM UI`. Do not assume historical patch anchors or helper signatures are accurate. Preserve an unmodified baseline commit, even if it includes partial edits; establish a tested baseline before tagging it.
+
+## Confirmed behavior (DM reports)
+
+- Dynamic item registry from Item compendia, and custom profile initialization.
+- Weighted dynamic pools; unique random items; initial fill and rotation.
+- Editing profile without immediate inventory changes; fixed, random and showcase configuration.
+- Protection during rotation: protected item counts toward its pool target.
+- Release/adopt/delete detached inventory after v0.4c.1 dialog hotfix; the `item` form field was colliding with a collection method. Use explicit `namedItem()`.
+- Populate Missing Showcase adds missing items and does not duplicate existing items; wider, resizable Profile Editor verified.
+- Bulk preview shows two selected merchants in one window without writing inventory.
+
+## Persistent data contracts — inspect actual code before editing
+
+- GM journal flag `world.avItemRegistryV1`: `{schema:1, entries:[{name,uuid,type,rarity,rarities,pack,sourcePrice,price}]}`; legacy 23-entry catalog still in code, dynamic entries loaded alongside it.
+- GM journal flag `world.avItemPoolsV1`: `{schema:1,pools:[{id,label,entries:[{name,weight}]}]}`; legacy `curiosities` and `exoticPotions` remain in code.
+- Actor flag `world.avMerchantEngineV1`: `{schema:1,profile,managed,lastOperation,lastRun}`. Profile `{id,name,fixed:{[name]:qty},random:[{pool,count,rotate}],showcase:[name]}`. Managed records include embedded Item ID, name, kind, pool, signature, sometimes legacy metadata.
+- Actor flag `world.avMerchantProtectedIds`: embedded Item IDs. Embedded item flags `world.avMerchantOwner`, `world.avMerchantSource`; legacy Wrin `world.avWrinSource`.
+- Count = target number of unique active random items per pool. Rotate = maximum ordinary replacements per run, limited by eligible old items and unused candidate names. Sold-out refill is separate. Never delete protected items or unmanaged stock automatically. Profile edits may detach inventory without deleting it. Engine-tagged detached items are not proof of intentional release.
+- Fixed restock fills to target, does not reduce excess quantity. Showcase population is explicit, not ordinary fixed restock. Prices currently whole GP. Preserve old merchant state and existing tables.
+- Random replacements are selected from available names, excluding existing inventory names in the same run. No automatic rollback currently.
+
+## First Codex task — audit, not rewrite
+
+1. Inspect the three actual macro files and list their structure, public data contracts, and current implementation status. Determine whether v0.5b is partially installed; identify missing or conflicting changes from the real source.
+2. Check syntax, identify duplicated execution code, and propose a small implementation plan. Do not refactor or edit runtime code until the DM approves the plan.
+3. After approval, finish v0.5b by sharing the existing execution path between individual and bulk operations. Preserve the exact reviewed random plan. Validate selected merchants and snapshots before first write and recheck each merchant before its own write. Stop after first execution failure and report completed, failed (possibly partial), and skipped merchants. No automatic rollback. Never regenerate random choices after review.
+4. Test cancel, stale inventory, missing source, protected items, duplicate prevention, successful single and bulk operation, and failure/skip behavior. DM live-tests on test actors first, with shops closed. Do not mark tests live-passed without confirmation.
+
+## Roadmap (not approved implementations)
+
+- v0.5b bulk apply; then v0.5c distinct operation history / scheduling.
+- v0.6 economy and pricing; improve registry/pool/profile management as needed.
+- Standalone Foundry module later, after a stable baseline and deliberate migration plan. Prefer modular source and reproducible build over one ever-growing macro. Preserve backward compatibility of flags.
+
+## Campaign documentation
+
+Technical development history: AV – Foundry Mechanics (M-017 through M-022), https://docs.google.com/document/d/12H8cWbF40woSzdhcfB6I8vfWOGBos8pKJ9-KwgMtz98/edit . Campaign entry point: https://docs.google.com/document/d/1Sla4Uh8nrt9xc4bdF7y_eTRQOgkteUTbphpQVu_-sqM/edit . These documents are DM-only and should not be copied wholesale into the repository. This handoff is based on reported tests and conversation history, not an audit of the current local macros. Google Drive returned HTTP 429 during handoff; the migration decision was not written back.
