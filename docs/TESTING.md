@@ -1,19 +1,31 @@
 # Verification
 
-Local syntax and mock tests pass for unchanged bodies, lifecycle hook registration, GM/system/dependency guards, overlap lock and lock recovery after failure, and cancellation of each tool's first dialog without writes. ZIP building is checked separately. These tests do not simulate full Foundry or prove inventory safety across all existing operations.
+## DM-confirmed Foundry results for v0.1.0
 
-Run `npm test`. For individual test output run `node tests/module.test.mjs` (seven tests).
+The DM reported startup/open/cancel working as expected and subsequently confirmed Restock works as expected. This is reported live evidence for those flows only; it does not establish live coverage of every operation or of v0.1.1.
 
-## Pending DM live test: first test only
+## Local checks for v0.1.1
 
-1. Back up a disposable test world using the reported exact versions.
-2. Install the ZIP manually, enable dependencies and AV Merchant Engine.
-3. Verify that startup creates no actors, journals, items, macros or tables.
-4. Open each tool from Module Settings and cancel its first dialog.
-5. Confirm no data changed and report any browser-console errors.
+26 syntax, characterization, unit and mock tests cover:
 
-No live test has been performed or confirmed. Stop after this first test; later checks cover protected and unmanaged stock, ownership/source UUIDs, stale inventory, missing sources, duplicate prevention, successful single operations and partial failure. Bulk apply is not available.
+- Original macro hashes/syntax; module entry points; lifecycle registration and access/overlap guards.
+- Catalog, pool and profile parity with original source, malformed data, duplicate journals/names/UUIDs, reserved identifiers, fresh defaults, actor slot requirements and missing/renamed sources.
+- Planner comparison for all six stock operations with three deterministic random values and protected/unprotected actors (36 comparisons), with no input mutation or duplicate additions.
+- Ownership/source/legacy links and protection flags.
+- Executor parity for success, stale state, newly protected stock, partial creation, update failure and deletion failure; reviewed choices preserved and replacement creation precedes removal.
+- Merchant dialog parity for Restock, cancellation, stale state, missing source and read-only bulk preview, including preview HTML, write calls, saved state and error reporting.
 
-## Published build verification — 2026-12-08
+`npm test` runs the suite. For explicit individual test output, run `node tests/<name>.test.mjs`. `npm run package` validates module JavaScript syntax and creates an allowlisted ZIP. These are local/mock checks, not Foundry live tests. Profile editing, detached actions and registry/pool write flows do not yet have full mock integration coverage.
 
-GitHub Actions run 48080261549 passed checks and published experimental prerelease v0.1.0. The public raw manifest and its referenced release ZIP were downloaded without authentication. The packaged manifest matched the public manifest, and the ZIP contained exactly the five allowlisted runtime files. This verifies distribution, not Foundry execution.
+## Next DM live test: v0.1.1 Restock only
+
+1. Back up a disposable test world and update to v0.1.1, then reload the world.
+2. Keep the test merchant closed. Use a copied merchant with one managed fixed item below its target.
+3. Run Restock and verify its preview, then apply.
+4. Confirm only the deficit was filled; protected/unmanaged items are unchanged. Report errors before trying other writes.
+
+Stop after this test. No new live test is claimed without DM confirmation. Bulk apply remains unavailable.
+
+## Distribution history
+
+GitHub Actions run 48080261549 passed and published v0.1.0. Its public manifest and ZIP were downloaded without authentication and matched. Distribution verification does not prove Foundry execution. v0.1.1 distribution results are recorded after publication in HANDOFF.md.

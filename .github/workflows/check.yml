@@ -15,7 +15,6 @@ jobs:
           python-version: '3.x'
       - run: npm test
       - run: npm run package
-      - run: git diff --exit-code -- scripts/generated
       - uses: actions/upload-artifact@v4
         with:
           name: av-merchant-engine
@@ -53,4 +52,4 @@ jobs:
             echo "Release v$version already exists; bump module.json before publishing."
             exit 1
           fi
-          gh release create "v$version" dist/av-merchant-engine.zip module.json --target "$GITHUB_SHA" --title "AV Merchant Engine $version (experimental)" --prerelease --notes "Initial compatibility port. Not live verified. Test in a disposable world; see README.md and docs/TESTING.md."
+          gh release create "v$version" dist/av-merchant-engine.zip module.json --target "$GITHUB_SHA" --title "AV Merchant Engine $version (experimental)" --prerelease --notes "Modular source refactor. This version is not live verified. Test in a disposable world; see README.md and docs/TESTING.md."

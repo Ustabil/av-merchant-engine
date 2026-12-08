@@ -1,6 +1,6 @@
-import { merchantEngine } from './generated/merchant-engine.js';
-import { itemRegistry } from './generated/item-registry-manager.js';
-import { itemPools } from './generated/item-pool-manager.js';
+import { merchantEngine } from './ui/merchant-engine.js';
+import { itemRegistry } from './ui/item-registry-manager.js';
+import { itemPools } from './ui/item-pool-manager.js';
 
 export const MODULE_ID = 'av-merchant-engine';
 export function createApi(runtime, tools) {

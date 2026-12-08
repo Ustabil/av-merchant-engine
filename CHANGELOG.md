@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 — 2026-12-08 (experimental refactor, pending live test)
+
+- Run modular source directly instead of generated copies of the original macros.
+- Extract shared default catalog/pools/profiles, storage loaders and validation, inventory access, planner and single-actor stock executor.
+- Preserve existing dialog workflows, world flag schemas, random plans, write ordering and failure reporting. Original macros remain unchanged.
+- Add differential regression tests against original source, including stale state, protection, cancellation, missing sources and partial execution failures.
+- Record DM confirmation of startup/cancellation and Restock on v0.1.0; v0.1.1 is not live verified.
+
 ## 0.1.0 — 2026-12-08 (experimental, not live verified)
 
 - Preserve original macro baseline in Git.

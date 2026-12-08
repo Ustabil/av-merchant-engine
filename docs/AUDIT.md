@@ -31,3 +31,8 @@ The source explicitly requires active `item-piles` and `itempilesdnd5e`. It read
 ## Next changes
 
 First verify module loading and cancellation in a disposable test world. Then extract catalog/storage, planner, executor and UI in small commits with behavioral tests. Implement bulk apply only after shared execution has tests: retain exact reviewed draws, validate every merchant before the first write and again before its own write, stop after first failure and report completed/possibly partial/skipped actors. Never regenerate the reviewed plan or auto-rollback.
+
+
+## Subsequent refactor
+
+This audit describes the original baseline. In v0.1.1 the module source moved to handwritten data/storage/domain/UI files; see ARCHITECTURE.md. Original macros remain unchanged. The DM confirmed startup/cancellation and Restock on v0.1.0, not the refactored version.
