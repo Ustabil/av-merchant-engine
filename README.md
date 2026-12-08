@@ -1,6 +1,6 @@
 # AV Merchant Engine
 
-Experimental Foundry VTT module port of three existing GM macros. Private development repository. No Foundry world data or compendium documents are included.
+Experimental Foundry VTT module port of three existing GM macros. Public development repository. No Foundry world data or compendium documents are included.
 
 Target: Foundry 14.370, D&D5e 6.1.2, Item Piles 3.3.4 and itempilesdnd5e 1.1.0. Both modules are required. Compatibility is not yet live verified.
 
@@ -31,4 +31,12 @@ The three original root-level macro files remain authoritative and runnable. `to
 
 Do not install into the campaign world before the DM approves testing. Keep the shops closed during writes. Back up the test world first. No automatic rollback exists.
 
-GitHub Actions checks and packages the module as an artifact. A private GitHub repository cannot provide an anonymous Foundry installer/update URL; initial installation uses the ZIP. No public release or licensing decision has been made.
+GitHub Actions checks, packages and publishes a prerelease when `module.json` changes on `main`. A release is published only after tests and the generated-source check pass. Existing releases are never overwritten; bump the version and download URL for subsequent releases.
+
+Foundry manifest URL (usable once the matching release has been published):
+
+```
+https://raw.githubusercontent.com/Ustabil/av-merchant-engine/main/module.json
+```
+
+This URL allows installation without listing the module in Foundry's public package directory. No open-source license has been selected; a public repository alone does not grant one.

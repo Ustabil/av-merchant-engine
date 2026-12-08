@@ -7,5 +7,5 @@
 - Keep the three current macros working until an explicit migration to a module is approved. Prefer small, reviewable commits and one live test at a time.
 - Use English code identifiers and UI labels. Explain changes to the DM in Norwegian when appropriate.
 - Add regression tests for changed behavior; distinguish syntax/unit/mock tests from actual Foundry tests. Do not claim live tests without DM confirmation.
-- Do not commit licensed compendium contents, Foundry world data, credentials, tokens, private campaign logs, or player data. Keep the repository private initially.
+- Do not commit licensed compendium contents, Foundry world data, credentials, tokens, private campaign logs, or player data. ~~Keep the repository private initially.~~
 - Read HANDOFF.md for the initial status. Update technical documentation and changelog in the repository as work progresses. Google Drive remains the campaign's design/decision source; the repository is the code source of truth.
