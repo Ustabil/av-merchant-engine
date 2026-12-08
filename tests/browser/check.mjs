@@ -337,4 +337,53 @@ assert.deepEqual(errors, []);
 console.log(
   'History browser mock passed: durable single/bulk records, session recreation, read-only export, finalization failure warning and unfinished-record detection; no business-operation retries.'
 );
+// Price editing uses the real DOM events and the persisted synthetic registry.
+await page.getByRole('button', { name: 'Item registry', exact: true }).click();
+await page.locator('[data-field="catalogQuery"]').fill('New tonic');
+await page.getByRole('button', { name: 'Filter', exact: true }).click();
+await page.locator('[data-av-action="inspectRegistry"][data-value="New tonic"]').click();
+await page.locator('[data-registry-editor]').waitFor();
+assert.equal(await page.locator('[data-field="registryPrice"]').inputValue(), '35');
+const priceWrites = await page.evaluate(() => window.writes.length);
+const stockBeforePrice = await page.evaluate(() =>
+  [...window.controller.runtime.actors.values()].map((actor) =>
+    [...actor.items.values()].map((item) => item.toObject())
+  )
+);
+await page.locator('[data-field="registryPrice"]').fill('42');
+await page.getByRole('button', { name: 'Review price change', exact: true }).click();
+assert.ok((await page.locator('main').innerText()).includes('35 → 42 gp'));
+await page.getByRole('button', { name: 'Back to draft', exact: true }).click();
+assert.equal(await page.locator('[data-field="registryPrice"]').inputValue(), '42');
+assert.equal(await page.evaluate(() => window.writes.length), priceWrites);
+await checkContrast();
+await page.screenshot({ path: '/tmp/av-merchant-price-editor.png', fullPage: true });
+await page.getByRole('button', { name: 'Review price change', exact: true }).click();
+await page.getByRole('button', { name: 'Apply reviewed changes', exact: true }).click();
+assert.equal(await page.locator('[data-field="registryPrice"]').inputValue(), '42');
+assert.equal(await page.evaluate(() => window.writes.length), priceWrites + 1);
+assert.deepEqual(
+  await page.evaluate(() =>
+    [...window.controller.runtime.actors.values()].map((actor) =>
+      [...actor.items.values()].map((item) => item.toObject())
+    )
+  ),
+  stockBeforePrice
+);
+await page.getByRole('button', { name: 'History', exact: true }).click();
+assert.ok((await page.locator('main').innerText()).includes('Edit registry price'));
+await page.getByRole('button', { name: 'Item registry', exact: true }).click();
+await page.locator('[data-field="catalogQuery"]').fill('Potion of Healing');
+await page.getByRole('button', { name: 'Filter', exact: true }).click();
+await page.locator('[data-av-action="inspectRegistry"][data-value="Potion of Healing"]').click();
+assert.ok((await page.locator('[data-registry-editor]').innerText()).includes('Fixed target: 10'));
+assert.ok(
+  (await page.locator('[data-registry-editor]').innerText()).includes(
+    'Built-in default: price is read-only'
+  )
+);
+assert.deepEqual(errors, []);
+console.log(
+  'Registry price browser mock passed: filtered selection, editor focus, draft/Back, exact reviewed save/history, unchanged actor inventory, saved profile usage and built-in read-only details.'
+);
 await browser.close();

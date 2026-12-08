@@ -13,7 +13,7 @@ import {
   stageEntry,
   registryIdentity
 } from '../scripts/domain/item-import.js';
-import { actorFixture, markManaged } from './helpers/legacy.mjs';
+import { actorFixture, markManaged, attachWrites } from './helpers/legacy.mjs';
 const clone = (value) => structuredClone(value);
 function source(
   name = 'New tonic',
@@ -709,4 +709,115 @@ test('History escapes recorded names and supports read-only export', async () =>
   await controller.perform('exportHistory');
   assert.equal(controller.state.export.data.length, 1);
   assert.equal(writes.length, count);
+});
+
+async function importedFixture() {
+  const f = fixture();
+  await f.controller.perform('tab', 'registry');
+  await f.controller.perform('stage', f.newSource.uuid);
+  await f.controller.perform('reviewImport');
+  await f.controller.perform('apply');
+  f.writes.length = 0;
+  await f.controller.perform('inspectRegistry', 'New tonic');
+  return f;
+}
+test('registry price draft survives navigation and Back; apply only changes registry and logs exact prices', async () => {
+  const f = await importedFixture(),
+    { controller, actor, writes } = f;
+  const inventory = [...actor.items.values()].map((item) => item.toObject());
+  controller.edit('registryPrice', '35');
+  await controller.perform('tab', 'merchants');
+  await controller.perform('tab', 'registry');
+  assert.equal(controller.registryDraft().price, 35);
+  await controller.perform('reviewRegistryPrice');
+  assert.match(renderWorkspace(controller), /20 → 35 gp/);
+  assert.match(renderWorkspace(controller), /Existing merchant inventory/);
+  await controller.perform('back');
+  assert.equal(writes.length, 0);
+  assert.equal(controller.registryDraft().price, 35);
+  await controller.perform('reviewRegistryPrice');
+  await controller.perform('apply');
+  assert.equal(writes.length, 1);
+  assert.equal(writes[0][0], 'journal.flag');
+  assert.equal(controller.data().catalog['New tonic'][1], 35);
+  assert.deepEqual(
+    [...actor.items.values()].map((item) => item.toObject()),
+    inventory
+  );
+  const history = controller.history.list().find((row) => row.title === 'Edit registry price');
+  assert.equal(history.status, 'completed');
+  assert.match(JSON.stringify(history), /20 → 35 gp/);
+});
+test('registry price draft rejects external edits and explicit reload discards local price', async () => {
+  const { controller, runtime, writes } = await importedFixture();
+  controller.edit('registryPrice', '35');
+  runtime.journal[0].getFlag('world', 'avItemRegistryV1').entries[0].price = 30;
+  await assert.rejects(controller.perform('reviewRegistryPrice'), /Registry changed/);
+  assert.match(controller.state.error, /Registry changed/);
+  assert.equal(writes.length, 0);
+  await controller.perform('reloadRegistryItem');
+  assert.equal(controller.registryDraft().price, 30);
+});
+test('registry price apply rejects stale preview, missing sources and revoked GM access', async () => {
+  for (const change of ['registry', 'source', 'gm']) {
+    const f = await importedFixture(),
+      c = f.controller;
+    c.edit('registryPrice', '35');
+    await c.perform('reviewRegistryPrice');
+    if (change === 'registry')
+      f.runtime.journal[0].getFlag('world', 'avItemRegistryV1').entries[0].price = 30;
+    if (change === 'source') f.sources.delete(f.newSource.uuid);
+    if (change === 'gm') f.runtime.user.isGM = false;
+    await assert.rejects(c.perform('apply'));
+    if (change !== 'gm') assert.ok(c.state.error);
+    assert.equal(f.writes.length, 0);
+    assert.notEqual(c.data().catalog['New tonic'][1], 35);
+  }
+});
+test('built-in items show saved pool/profile usage and cannot be price edited', async () => {
+  const { controller, writes } = fixture();
+  await controller.perform('tab', 'registry');
+  await controller.perform('inspectRegistry', 'Potion of Healing');
+  const html = renderWorkspace(controller);
+  assert.match(html, /Built-in default: price is read-only/);
+  assert.match(html, /Fixed target: 10/);
+  await assert.rejects(controller.perform('reviewRegistryPrice'), /read-only/);
+  assert.match(controller.state.error, /read-only/);
+  assert.equal(writes.length, 0);
+});
+test('registry details escape names, UUIDs and saved merchant profile labels', async () => {
+  const f = await importedFixture();
+  const saved = f.actor.getFlag('world', 'avMerchantEngineV1');
+  saved.profile.name = '<script>bad</script>';
+  saved.profile.fixed = { 'New tonic': 2 };
+  const html = renderWorkspace(f.controller);
+  assert.match(html, /&lt;script&gt;bad&lt;\/script&gt;/);
+  assert.doesNotMatch(html, /<script>bad/);
+});
+
+test('price edit invalidates old stock preview; fresh additions use new GP price and existing stock keeps its price', async () => {
+  const f = await importedFixture(),
+    c = f.controller;
+  f.actor.getFlag('world', 'avMerchantEngineV1').profile.fixed['New tonic'] = 1;
+  const save = f.actor.setFlag;
+  attachWrites(f.actor);
+  f.actor.setFlag = save;
+  await c.perform('actor', f.actor.id);
+  await c.perform('reviewStock');
+  const oldReview = c.state.review;
+  await c.perform('tab', 'registry');
+  c.edit('registryPrice', '35');
+  await c.perform('reviewRegistryPrice');
+  await c.perform('apply');
+  await assert.rejects(oldReview.apply({}), /Pool\/registry changed/);
+  assert.equal(f.actor.writes.length, 0);
+  await c.perform('tab', 'merchants');
+  await c.perform('reviewStock');
+  assert.match(renderWorkspace(c), /New tonic \(35 gp each\)/);
+  await c.perform('apply');
+  const added = [...f.actor.items.values()].find((item) => item.name === 'New tonic');
+  assert.equal(added.system.price.value, 35);
+  assert.equal(added.system.price.denomination, 'gp');
+  assert.equal(f.actor.items.get('healing').system.price.value, 50);
+  assert.equal(f.actor.items.get('healing').system.quantity, 10);
 });

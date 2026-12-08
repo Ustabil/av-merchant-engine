@@ -20,9 +20,11 @@ The DM approved the complete workspace import test after v0.2.3: stage an unregi
 
 The DM gave positive feedback on v0.3.0; exact bulk result counters and failure-case live results were not separately supplied.
 
-## Local checks for v0.4.0
+The DM confirmed the requested v0.4.0 single-Restock/history/persistence workflow works. This does not extend live coverage to history-save failures or crash recovery.
 
-184 syntax, characterization, unit and mock tests cover:
+## Local checks for v0.5.0
+
+197 syntax, characterization, unit and mock tests cover:
 
 - Original macro hashes/syntax; module entry points; lifecycle registration and access/overlap guards.
 - Catalog, pool and profile parity with original source, malformed data, duplicate journals/names/UUIDs, reserved identifiers, fresh defaults, actor slot requirements and missing/renamed sources.
@@ -71,14 +73,20 @@ Five helper/manifest tests cover v14 tool shape/button callback, preserved neigh
 
 The Chromium mock checks History contrast, five persisted single/bulk attempts, controller recreation, read-only export, a completed metadata operation whose history finalization fails, and an unfinished persisted record after recreation. It verifies no business-operation retry. These are local browser/document mocks, not native Foundry tests.
 
-## Next DM live test: v0.4.0 single-operation history
+## Registry edit regressions
 
-1. Update to v0.4.0 and Ctrl+F5; confirm UI v0.4.0 and verified Foundry 14.371.
-2. With shops closed, use one correctly initialized disposable test merchant with a known stock deficit. Review and Apply one Restock.
-3. Open History and inspect the latest operation: merchant, time, completed outcome and expected quantity changes.
-4. Reload the world, reopen History and confirm the same result remains available.
+Seven domain tests and six workspace tests cover exact price-only saves preserving unrelated data, immutable previews, invalid/unchanged prices, built-in read-only entries, stale journal/full state before and after async source lookup, missing/renamed/wrong sources, write/readback errors, saved fixed/showcase/random-pool usage, draft/Back/reload, history, authorization, escaped labels and stale stock preview rejection. A fresh Restock creates the newly added item at the new GP price while preserving an existing item's price.
 
-Check inventory if any partial/unfinished result or history-save warning appears; do not repeat a completed operation to repair its history. This is the first requested live history test. Native launcher placement/clicking and detailed bulk failure/stale/rotation tests remain separately unconfirmed.
+The Chromium mock additionally filters/selects a registered item, opens the editor, edits price, uses Back, applies and inspects History, checks contrast, and compares all actor inventory objects before/after. It also opens a built-in item and checks saved fixed-profile usage and the read-only notice. Screenshot: `/tmp/av-merchant-price-editor.png`. These are synthetic document/browser mocks, not live Foundry tests.
+
+## Next DM live test: v0.5.0 imported-item price edit
+
+1. Update to v0.5.0 and Ctrl+F5; confirm UI v0.5.0.
+2. In Item registry, filter to an already imported disposable test item and choose Price & usage. Note its saved price; choose a different positive whole-GP value.
+3. Review price change, check old/new values, then Back to draft. Confirm the draft value remains.
+4. Review again and Apply. Confirm the registry shows the new price and History contains the exact old/new values. Existing merchant inventory prices should be unchanged.
+
+Use an imported test item: built-in default prices are intentionally read-only. This is the first requested native test of price editing. Source replacement and per-world overrides for built-in prices remain deferred.
 
 ## Distribution history
 

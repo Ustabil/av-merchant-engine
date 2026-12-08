@@ -12,6 +12,11 @@ import { validateProfile } from '../domain/profiles.js';
 import { planProfileEdit, saveProfileEdit } from '../domain/profile-commands.js';
 import { saveProtection } from '../domain/protection-commands.js';
 import { prepareManagement, applyManagement } from '../domain/management-commands.js';
+import {
+  prepareRegistryPriceEdit,
+  saveRegistryPriceEdit,
+  registryItemUsage
+} from '../domain/registry-edit.js';
 import { prepareRegistryAdditions, saveRegistry } from '../domain/registry-commands.js';
 import { preparePoolEdit, savePool } from '../domain/pool-commands.js';
 import { preparePoolTable, createPoolTable } from '../domain/table-commands.js';
@@ -43,6 +48,8 @@ export class WorkspaceController {
       query: '',
       pack: '',
       catalogQuery: '',
+      registryItem: '',
+      registryEdits: new Map(),
       results: [],
       searchErrors: [],
       truncated: false,
@@ -135,6 +142,26 @@ export class WorkspaceController {
     }
     return this.state.pools.get(key);
   }
+  registryDraft() {
+    const name = this.state.registryItem;
+    assert(Object.hasOwn(this.data().catalog, name), 'Select a registered item.');
+    if (!this.state.registryEdits.has(name)) {
+      const { journal, state } = locateRegistry(this.runtime.journal);
+      const entry = state.entries.find((row) => row.name === name);
+      this.state.registryEdits.set(name, {
+        journal,
+        state: clone(state),
+        before: JSON.stringify(state),
+        price: entry?.price ?? this.data().catalog[name][1],
+        editable: !!entry
+      });
+    }
+    return this.state.registryEdits.get(name);
+  }
+  registryUsage() {
+    const { pools } = this.data();
+    return registryItemUsage(this.state.registryItem, pools, this.runtime.actors.values());
+  }
   refreshActor() {
     const actor = this.actor(),
       draft = this.actorDraft(),
@@ -160,6 +187,12 @@ export class WorkspaceController {
     }
     if (['query', 'pack', 'catalogQuery', 'historyQuery'].includes(field)) {
       this.state[field] = value;
+      return;
+    }
+    if (field === 'registryPrice') {
+      const draft = this.registryDraft();
+      assert(draft.editable, 'Built-in prices are read-only.');
+      draft.price = Number(value);
       return;
     }
     if (field.startsWith('price:')) {
@@ -258,6 +291,18 @@ export class WorkspaceController {
       this.state.review = null;
       return;
     }
+    if (action === 'inspectRegistry') {
+      this.state.registryItem = value;
+      this.registryDraft();
+      this.state.review = null;
+      return;
+    }
+    if (action === 'reloadRegistryItem') {
+      this.state.registryEdits.delete(this.state.registryItem);
+      this.state.review = null;
+      return;
+    }
+    if (action === 'reviewRegistryPrice') return this.reviewRegistryPrice();
     if (action === 'filter') return;
     if (action === 'back') {
       this.state.review = null;
@@ -520,6 +565,44 @@ export class WorkspaceController {
         kind: 'bulk',
         trackWrites: true,
         subjects: entries.map(stockHistorySubject)
+      }
+    );
+  }
+  async reviewRegistryPrice() {
+    const name = this.state.registryItem,
+      draft = this.registryDraft();
+    assert(draft.editable, 'Built-in prices are read-only.');
+    assert(
+      JSON.stringify(locateRegistry(this.runtime.journal).state) === draft.before &&
+        locateRegistry(this.runtime.journal).journal?.id === draft.journal?.id,
+      'Registry changed. Discard draft & reload, then review again.'
+    );
+    const prepared = await prepareRegistryPriceEdit(
+      {
+        journal: draft.journal,
+        state: draft.state,
+        name,
+        price: draft.price
+      },
+      this.services.resolveUuid
+    );
+    this.setReview(
+      'Edit registry price',
+      [`${name}: ${prepared.oldPrice} → ${prepared.price} gp`],
+      [
+        'Only the registered price changes. Existing merchant inventory and compendium items keep their current prices.',
+        'Future stock additions use the new price. Restocking the quantity of an existing item does not reprice it.'
+      ],
+      async () => {
+        await saveRegistryPriceEdit(
+          prepared,
+          () => {
+            this.services.authorize();
+            return locateRegistry(this.runtime.journal);
+          },
+          this.services.resolveUuid
+        );
+        this.state.registryEdits.delete(name);
       }
     );
   }

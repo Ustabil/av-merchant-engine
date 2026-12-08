@@ -124,3 +124,14 @@ The DM corrected the current Foundry build to 14.371 and requested bundling the 
 A logging-start failure blocks requested changes. A finalization failure preserves the actual business result, warns against repeating completed operations and retains a session-only result; persisted running records are displayed as unfinished after reload. No automatic inventory retries, rollback, permission repair, migrations, backfill or pruning were added. Ownership/source/protection/stale checks and the original macros remain preserved.
 
 184 local tests and the Chromium mock pass, including persistence across controller recreation, partial results, ownership guards, history-save failure, unfinished records and no business retries. These are mocks, not live Foundry evidence. No agent live-world writes occurred. The next single DM test is one disposable merchant Restock followed by inspecting History and reloading to confirm persistence, per docs/TESTING.md. Google Drive design history has not been updated.
+
+DM follow-up: “Funker fint!” after the requested v0.4.0 single-Restock/history/reload test. Treat that first history workflow as DM-confirmed; detailed failure cases remain mock-tested only.
+
+
+## Registry editing — v0.5.0
+
+The DM does not currently track campaign time, so interval/scheduling work is deferred. The DM approved price editing plus saved item-usage visibility, with source replacement deferred. Price & usage now shows built-in/custom pool IDs and saved merchant profiles using the item directly or through eligible random pools. Imported registry items can edit whole-GP prices through Back/Review/Apply, with exact old/new price in History. Built-in default prices are explicitly read-only; no override schema or automatic migration was introduced.
+
+Drafts survive session navigation and Back, with explicit discard/reload. The command checks registry identity/full state and source name/UUID, rechecks after async source lookup, preserves unrelated registry fields/entries and verifies readback. Registry changes invalidate previously reviewed stock plans. Fresh additions use the saved new price; existing inventory, including quantity-only Restock, retains current prices. No agent live-world write, repricing, compendium modification or changes to original macros occurred.
+
+197 local tests and Chromium mock pass. New coverage includes invalid prices, stale registry/source/authorization, write/readback errors, exact save/history, pool/fixed/showcase/random usage, escaped labels, old stock-preview rejection, new stock creation at the new price, and unchanged existing prices. The next single live test is one imported test item's price edit with Back, Apply and History, as documented in docs/TESTING.md. Google Drive design history has not been updated.

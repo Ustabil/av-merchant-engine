@@ -19,6 +19,7 @@ The module now runs handwritten ES modules under `scripts/`. The three root-leve
 | `scripts/domain/profile-commands.js` | Profile-edit validation, reclassification/diff planning and metadata save |
 | `scripts/domain/protection-commands.js` | Protection save with stale checks and readback |
 | `scripts/domain/management-commands.js` | Adopt/release/cleanup preparation and confirmed execution |
+| `scripts/domain/registry-edit.js` | Immutable price-edit preparation, source/registry checks, readback and saved item-usage queries |
 | `scripts/domain/registry-commands.js` | Registry addition preflight, stale check, creation/update and readback |
 | `scripts/domain/pool-commands.js` | Pool-edit preflight and confirmed journal save |
 | `scripts/domain/table-commands.js` | Prepare weighted table snapshot, create reviewed plan and verify results |
@@ -117,3 +118,14 @@ Foundry contracts checked against the v14 JournalEntry, JournalEntryPage and ran
 - https://foundryvtt.com/api/v14/functions/foundry.utils.randomID.html
 
 Document persistence and page ownership are covered by mocks, pending the DM's live check. This does not add a multi-client transaction lock.
+
+
+## Registry price editing and saved usage
+
+Imported schema-1 registry rows can change price without changing name/UUID. `registry-edit.js` prepares an immutable serialized before/after snapshot, retaining unrelated entries and unknown fields. Apply checks journal identity and the complete saved registry both before and after asynchronous source identity resolution, authorizes at those boundaries and checks full saved-state readback. Workspace Apply remains one-shot and uses existing persistent history; failure reporting remains conservative about possibly partial metadata writes. It is not a server-side transaction.
+
+Per-item session drafts capture the registry baseline on first inspection; navigation/Back retains them, explicit reload discards them, and successful save removes that item's draft. Any unrelated registry change also invalidates a draft. Built-in defaults remain read-only: allowing per-world overrides is a separate data-contract decision, not silently introduced into the legacy schema.
+
+Saved usage queries include built-in/custom pool membership and initialized world-merchant profiles (fixed targets, showcase, or eligible random groups with count > 0). Fixed/showcase items are excluded from random eligibility, matching the planner. Results exclude templates and unsaved drafts, and do not claim that pool eligibility means the item is currently stocked. The UI escapes source/name/profile fields and focuses/scrolls the editor after selecting Price & usage.
+
+Price Apply writes only the existing registry journal. Existing actor inventory and source compendia are untouched. The existing catalog guard rejects stock previews made before the price change; fresh additions use the new catalog price while quantity-only restock retains existing item prices. Original macros and all existing persistent schemas remain unchanged.

@@ -147,14 +147,35 @@ function registry(controller, catalog) {
         `<tr><td>${esc(row.name)}</td><td>${esc(row.sourcePrice)}</td><td><input aria-label="${esc(row.name)} price in GP" data-field="price:${esc(row.uuid)}" type="number" min="1" step="1" value="${esc(row.price)}"></td><td>${button('remove', 'Remove', row.uuid)}</td></tr>`
     )
   )}${button('reviewImport', 'Review import', '', 'class="av-primary" ' + (!basket.length ? 'disabled' : ''))}</section></div><section class="av-card"><div class="av-toolbar"><h2>Registered items (${Object.keys(catalog).length})</h2>${button('exportRegistry', 'Export registry')}</div><div class="av-toolbar">${field('Filter registered items', 'catalogQuery', state.catalogQuery)}${button('filter', 'Filter')}</div>${table(
-    ['Item', 'GP', 'Pool draft'],
+    ['Item', 'GP', 'Details', 'Pool draft'],
     Object.entries(catalog)
       .filter(([name]) => itemKey(name).includes(itemKey(state.catalogQuery)))
       .map(
         ([name, row]) =>
-          `<tr><td>${esc(name)}</td><td>${row[1]}</td><td>${button('useInPool', 'Add to current pool draft', name)}</td></tr>`
+          `<tr><td>${esc(name)}</td><td>${row[1]}</td><td>${button('inspectRegistry', 'Price & usage', name)}</td><td>${button('useInPool', 'Add to current pool draft', name)}</td></tr>`
       )
-  )}</section>`;
+  )}</section>${registryEditor(controller, catalog)}`;
+}
+function registryEditor(controller, catalog) {
+  const name = controller.state.registryItem;
+  if (!name) return '';
+  const draft = controller.registryDraft(),
+    usage = controller.registryUsage();
+  return `<section class="av-card" data-registry-editor tabindex="-1"><h2>${esc(name)} — Price & usage</h2><p>Source: ${esc(catalog[name][0])}</p>
+    ${draft.editable ? `<div class="av-toolbar">${field('Registered price (GP)', 'registryPrice', draft.price, 'number', 'min="1" step="1"')}${button('reviewRegistryPrice', 'Review price change', '', 'class="av-primary"')}${button('reloadRegistryItem', 'Discard draft & reload')}</div><p>Only the registry price changes. Existing inventory keeps its current price; future additions use the saved registry price.</p>` : '<p class="av-notes">Built-in default: price is read-only. Imported registry items support price editing.</p>'}
+    <h3>Saved pools (${usage.pools.length})</h3>${usage.pools.length ? list(usage.pools) : '<p>No saved pools reference this item.</p>'}
+    <h3>Saved merchant profiles (${usage.profiles.length})</h3><p>World merchants only. Unsaved drafts and templates are excluded. Pool membership indicates eligibility, not guaranteed stock.</p>
+    ${
+      usage.profiles.length
+        ? table(
+            ['Merchant', 'Profile', 'Usage'],
+            usage.profiles.map(
+              (row) =>
+                `<tr><td>${esc(row.actorName)}</td><td>${esc(row.profileName)}</td><td>${row.roles.map(esc).join('<br>')}</td></tr>`
+            )
+          )
+        : '<p>No saved merchant profiles reference this item.</p>'
+    }</section>`;
 }
 function poolEditor(controller, catalog, data) {
   const state = controller.state,

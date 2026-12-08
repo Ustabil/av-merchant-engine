@@ -101,7 +101,14 @@ export function createWorkspaceClass(ApplicationV2) {
         this.controller.state.error = error.message ?? String(error);
         console.error('[AV Workspace]', error);
       } finally {
-        if (this.rendered !== false) await this.render({ force: true });
+        if (this.rendered !== false) {
+          await this.render({ force: true });
+          if (action === 'inspectRegistry') {
+            const editor = this.element?.querySelector('[data-registry-editor]');
+            editor?.focus({ preventScroll: true });
+            editor?.scrollIntoView({ block: 'nearest' });
+          }
+        }
       }
     }
   };

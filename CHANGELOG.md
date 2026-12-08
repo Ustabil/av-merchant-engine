@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — 2026-12-08 (registry price editing and usage)
+
+- Add Price & usage details for registered items: saved pool memberships and saved world-merchant fixed/showcase/eligible random-pool references. Unsaved drafts and templates are excluded.
+- Edit imported registry prices through Review → Apply with old/new GP values and operation history. Built-in default prices remain read-only to preserve schema and original macro compatibility.
+- Keep per-item price drafts across navigation/Back; add explicit discard/reload, source identity checks, full registry snapshot/journal checks before and after asynchronous source resolution, and saved-state readback.
+- Preserve unrelated registry data, compendium sources and existing inventory prices. Fresh stock additions use the new price; old stock previews become stale. No schema migration or inventory repricing.
+- Add 13 regressions (197 local tests total), plus Chromium checks for the complete editor/Back/save/history flow, contrast and unchanged actor inventory. Live Foundry verification remains pending.
+
 ## 0.4.0 — 2026-12-08 (persistent operation history)
 
 - Add read-only, searchable History with JSON export for workspace Apply attempts, including grouped bulk results and explicit partial/skipped/unfinished outcomes.
