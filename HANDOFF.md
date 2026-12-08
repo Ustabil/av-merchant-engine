@@ -80,3 +80,10 @@ Import searches one/all accessible Item compendia (100 matches max with explicit
 123 local tests pass, including 32 new workspace/API tests. A reproducible Chromium DOM mock passed navigation/draft preservation, search/drop, Back and registry/pool save, with no uncaught page errors. This does not verify the actual Foundry ApplicationV2 frame or live world writes. Next single DM test is workspace navigation/close-reopen with an unsaved profile-name draft, detailed in docs/TESTING.md. No v0.2.0 live result is claimed.
 
 Publication verified: commit `ba8f64f`, GitHub Actions run 48120167052, check/release success. Public v0.2.0 manifest and release ZIP were downloaded; the packaged manifest matched, the stylesheet was present, and every relative import resolved among the 25 runtime files. This verifies distribution only. The next step remains the DM's native Foundry navigation/draft-preservation test.
+
+
+## Dark-theme fix — v0.2.1
+
+The DM confirmed that Ctrl+F5 loaded the new v0.2.0 workspace (the previous tool picker was cached), then reported unreadable dark-theme UI. Native frame opening is confirmed; navigation/draft/apply results are not. The stylesheet mixed inherited light text with a light fallback background and independently inherited control/table colors. v0.2.1 replaces these with namespaced complete light/dark color pairs inherited from the nearest `.theme-light` / `.theme-dark` host, preserving per-window overrides. Headings, fields/options, exports, rows, controls, status/error/note panels and focus/disabled/hover states are covered. No runtime inventory/import/data logic changed.
+
+125 local tests pass, including two palette contrast regressions. The reproducible Chromium mock checks computed text contrast >=4.5:1 across all three tabs and export/review states in both themes, plus body/window theme overrides. Both theme screenshots were visually inspected; the browser remains a mock, not Foundry. Next DM check: update to v0.2.1, Ctrl+F5 and inspect readability in the three tabs in the active dark theme, without applying writes. Navigation/draft retention and subsequent real import/apply tests remain pending.

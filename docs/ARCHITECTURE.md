@@ -68,3 +68,8 @@ Search uses Item compendium indexes, up to 100 matches, with explicit errors for
 - Compendium indexes and UUIDs: https://foundryvtt.com/api/v14/classes/foundry.documents.collections.CompendiumCollection.html
 
 The native window lifecycle still needs the DM's actual Foundry test. Local browser tests use a small ApplicationV2 stand-in, not the licensed Foundry client.
+
+
+## Theme color ownership
+
+The workspace uses paired `--av-merchant-*` palette variables declared on `:root`, `.theme-light` and `.theme-dark`. Variables inherit from the nearest theme host so an application-level choice overrides a surrounding body theme. Core text/background variables are not mixed with unrelated light fallbacks. All visible content/form/table surfaces receive both foreground and background values; muted text uses an opaque tested color rather than lowered opacity. These namespaced variables do not restyle other Foundry windows. Browser and palette tests cover contrast independently of the inventory tests.

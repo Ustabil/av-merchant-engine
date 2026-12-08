@@ -54,6 +54,100 @@ await page.locator('[data-dropzone]').evaluate((element) => {
 });
 await page.locator('[data-field="price:Compendium.test.items.Item.elixir"]').waitFor();
 assert.equal(await page.evaluate(() => window.writes.length), 0);
+// Deliberately leave the old core background variable unset while changing text colors.
+// This reproduces the original mismatch instead of relying on a friendly light-only fixture.
+async function checkContrast() {
+  const failures = await page.evaluate(() => {
+    const rgb = (value) => value.match(/[\d.]+/g).map(Number);
+    const luminance = (value) => {
+      const channels = rgb(value)
+        .slice(0, 3)
+        .map((v) => {
+          v /= 255;
+          return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        });
+      return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+    };
+    const background = (element) => {
+      for (let current = element; current; current = current.parentElement) {
+        const color = getComputedStyle(current).backgroundColor,
+          values = rgb(color);
+        if (values.length === 3 || values[3] === 1) return color;
+      }
+      return 'rgb(255,255,255)';
+    };
+    return [
+      ...document.querySelectorAll(
+        '.av-workspace, .av-workspace :is(h1,h2,label,summary,input:not([type=checkbox]),select,option,textarea,button,th,td,footer,.av-eyebrow,.av-badge,.av-error,.av-notes,.av-status,.av-dropzone)'
+      )
+    ]
+      .filter((el) => el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden')
+      .map((el) => {
+        const style = getComputedStyle(el),
+          fg = luminance(style.color),
+          bg = luminance(background(el));
+        return {
+          tag: el.tagName,
+          label: el.textContent?.trim().slice(0, 45),
+          contrast: (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05)
+        };
+      })
+      .filter((row) => row.contrast < 4.5);
+  });
+  assert.deepEqual(failures, [], 'Workspace text must meet 4.5:1 contrast in the simulated theme');
+}
+for (const theme of ['theme-light', 'theme-dark']) {
+  await page.evaluate(async (theme) => {
+    document.body.className = theme;
+    document.body.style.setProperty(
+      '--color-text-primary',
+      theme === 'theme-dark' ? '#eeeeee' : '#222222'
+    );
+    window.controller.state.notice = 'Import basket ready for review.';
+    window.controller.state.error = 'Example source warning — draft preserved.';
+    await window.app.render();
+  }, theme);
+  await checkContrast();
+  await page.getByRole('button', { name: 'Review import', exact: true }).hover();
+  await checkContrast();
+  await page.screenshot({ path: `/tmp/av-merchant-workspace-${theme}.png`, fullPage: true });
+  for (const tab of ['Merchants', 'Pools', 'Item registry']) {
+    await page.getByRole('button', { name: tab, exact: true }).click();
+    await page.locator('details').evaluateAll((elements) =>
+      elements.forEach((element) => {
+        element.open = true;
+      })
+    );
+    await checkContrast();
+  }
+  await page.getByRole('button', { name: 'Export registry', exact: true }).click();
+  await checkContrast();
+  await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
+  await page.getByRole('button', { name: 'Review import', exact: true }).click();
+  await checkContrast();
+  await page.getByRole('button', { name: 'Back to draft' }).click();
+}
+// A per-window choice must take precedence over the surrounding body theme.
+await page.evaluate(() => window.app.frame.classList.add('theme-light'));
+assert.equal(
+  await page
+    .locator('.av-workspace')
+    .evaluate((el) => getComputedStyle(el).getPropertyValue('--av-merchant-scheme').trim()),
+  'light'
+);
+await checkContrast();
+await page.evaluate(() => {
+  document.body.className = 'theme-light';
+  window.app.frame.classList.remove('theme-light');
+  window.app.frame.classList.add('theme-dark');
+});
+assert.equal(
+  await page
+    .locator('.av-workspace')
+    .evaluate((el) => getComputedStyle(el).getPropertyValue('--av-merchant-scheme').trim()),
+  'dark'
+);
+await checkContrast();
 await page.screenshot({ path: '/tmp/av-merchant-workspace.png', fullPage: true });
 await page.getByRole('button', { name: 'Review import', exact: true }).click();
 await page.getByRole('button', { name: 'Apply reviewed changes' }).click();
@@ -64,6 +158,6 @@ await page.getByRole('button', { name: 'Apply reviewed changes' }).click();
 assert.equal(await page.evaluate(() => window.writes.length), 2);
 assert.deepEqual(errors, []);
 console.log(
-  'Browser mock passed: navigation, preserved drafts, search, drag/drop, Back, registry and pool save; no page errors.'
+  'Browser mock passed: navigation, preserved drafts, search, drag/drop, Back, registry and pool save; light/dark theme contrast and per-window overrides; no page errors.'
 );
 await browser.close();

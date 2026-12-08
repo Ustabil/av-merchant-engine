@@ -10,9 +10,11 @@ The DM confirmed profile-name-only editing on v0.1.2.
 
 The DM confirmed creation/reopening of a custom pool on v0.1.3.
 
-## Local checks for v0.2.0
+The DM confirmed v0.2.0 opens after Ctrl+F5 cleared cached code, then reported unreadable dark-theme colors. This does not confirm the full navigation/draft test.
 
-123 syntax, characterization, unit and mock tests cover:
+## Local checks for v0.2.1
+
+125 syntax, characterization, unit and mock tests cover:
 
 - Original macro hashes/syntax; module entry points; lifecycle registration and access/overlap guards.
 - Catalog, pool and profile parity with original source, malformed data, duplicate journals/names/UUIDs, reserved identifiers, fresh defaults, actor slot requirements and missing/renamed sources.
@@ -33,15 +35,17 @@ A local Chromium browser mock passed: real DOM event handling for fan/tab naviga
 
 Optional browser reproduction (normal `npm test` has no external dependencies): install Playwright separately and its Chromium browser, then run `node tests/browser/check.mjs`. `PLAYWRIGHT_MODULE` may point to an external Playwright `index.mjs`; `CHROMIUM_EXECUTABLE` may select an existing Chromium binary. The test uses request interception rather than a web server and saves a screenshot to `/tmp/av-merchant-workspace.png`.
 
-## Next DM live test: v0.2.0 navigation and draft preservation only
+## Theme regressions
 
-1. Update the module to v0.2.0 and reload the test world.
-2. Open Configure Settings → Module Settings → AV Merchant Engine → Open merchant tools. Confirm one workspace opens with Merchants, Item registry and Pools tabs.
-3. Select a copied test merchant and change its profile name locally.
-4. Switch to Item registry, then Pools, then return to Merchants. The selected merchant and edited name should remain.
-5. Close and reopen the workspace. Confirm the same draft remains; the saved Actor profile should still have its original name because no Apply was performed.
+Two palette tests require >=4.5:1 contrast for primary/muted/control/status/error/note text on all relevant palette surfaces and >=3:1 for field boundaries. The browser mock additionally measures computed foreground/background contrast on visible text in every tab, export textarea and review, tests hover and nearest per-window theme overrides, and checks both light and dark screenshots. It intentionally leaves the old background variable undefined while changing inherited core text colors, reproducing the failure environment. No new inventory/data logic was changed.
 
-Stop after this one read-only/draft test. Import/apply and real Foundry drag-and-drop need separate DM confirmation. v0.2.0 is not live-confirmed. Bulk apply remains unavailable.
+## Next DM live test: v0.2.1 readability only
+
+1. Update to v0.2.1, return to the test world and press Ctrl+F5.
+2. Open AV Merchant Engine with the existing dark theme.
+3. Inspect Merchants, Item registry and Pools: headings, inputs, dropdowns, tables, buttons and footer should all be legible.
+
+Stop after this visual check. The earlier navigation/draft-preservation check and actual import/apply tests remain pending. v0.2.1 is not live-confirmed. No write is needed to check the fix.
 
 ## Distribution history
 

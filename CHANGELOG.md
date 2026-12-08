@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 — 2026-12-08 (theme fix, pending live confirmation)
+
+- Fix dark-theme text/background mismatches with namespaced paired light/dark palettes inherited from the nearest Foundry theme host.
+- Explicitly style headings, fields/options/exports, buttons/hover/disabled/focus, table rows, status/error/note panels and muted text. Preserve per-window theme overrides.
+- Add light/dark palette contrast regressions (125 local tests total), and browser checks for computed text contrast across all tabs, exports/reviews and window overrides.
+- No inventory, import, planning, execution or persistent-data logic changes.
+
 ## 0.2.0 — 2026-12-08 (experimental workspace, pending live test)
 
 - Replace the tool-picker menu with one resizable ApplicationV2 workspace: Merchants, Item registry and Pools.

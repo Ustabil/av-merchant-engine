@@ -2,7 +2,7 @@
 
 Experimental Foundry VTT module port of three existing GM macros. Public development repository. No Foundry world data or compendium documents are included.
 
-Target: Foundry 14.370, D&D5e 6.1.2, Item Piles 3.3.4 and itempilesdnd5e 1.1.0. Both modules are required. The DM confirmed startup/cancellation and Restock on v0.1.0. The DM also confirmed Restock on v0.1.1. The DM confirmed profile-name editing on v0.1.2. The DM confirmed pool creation/reopening on v0.1.3. The new v0.2.0 workspace requires its own live check.
+Target: Foundry 14.370, D&D5e 6.1.2, Item Piles 3.3.4 and itempilesdnd5e 1.1.0. Both modules are required. The DM confirmed startup/cancellation and Restock on v0.1.0. The DM also confirmed Restock on v0.1.1. The DM confirmed profile-name editing on v0.1.2. The DM confirmed pool creation/reopening on v0.1.3. The DM confirmed the v0.2.0 workspace opens after a hard refresh and reported dark-theme contrast problems. v0.2.1 fixes the palette; live readability confirmation is pending.
 
 ## Build and check
 
@@ -24,6 +24,8 @@ await game.modules.get('av-merchant-engine').api.open();
 ```
 
 ## Workspace
+
+After updating the module, reload the world and use **Ctrl+F5** if old code/styles remain cached. The workspace supports Foundry light/dark themes and per-window theme overrides.
 
 - **Merchants:** select a merchant, inspect managed/protected inventory, edit profile targets, review stock operations and manage explicitly selected items. New merchants can start from a template or custom profile JSON. Stock actions use the saved profile; save or discard profile edits first.
 - **Item registry:** search one or all accessible Item compendia (up to 100 matches), or drop a compendium Item onto the drop area. Both routes add to an import basket. Set positive whole-GP prices, review, then apply. World/actor items and embedded items inside Actor compendia are not accepted. Failed pack searches are shown explicitly.
