@@ -46,3 +46,7 @@ Last confirmed working milestone: v0.5a bulk preview. The v0.5b bulk apply patch
 ## Campaign documentation
 
 Technical development history: AV – Foundry Mechanics (M-017 through M-022), https://docs.google.com/document/d/12H8cWbF40woSzdhcfB6I8vfWOGBos8pKJ9-KwgMtz98/edit . Campaign entry point: https://docs.google.com/document/d/1Sla4Uh8nrt9xc4bdF7y_eTRQOgkteUTbphpQVu_-sqM/edit . These documents are DM-only and should not be copied wholesale into the repository. This handoff is based on reported tests and conversation history, not an audit of the current local macros. Google Drive returned HTTP 429 during handoff; the migration decision was not written back.
+
+## Repository work — 2026-12-08
+
+The DM has now explicitly requested a standalone module and GitHub setup. Original files are preserved in baseline commit `05b1c0a`. The first module is a compatibility port with generated exports of unchanged macro bodies, a GM settings menu/API, dependency manifest, tests and ZIP packaging. See README.md and docs/AUDIT.md. Bulk apply is absent in the inspected source and remains deferred. No world writes, migration, live tests or verified compatibility claims have been made. Initial GitHub destination: private `Ustabil/av-merchant-engine`; verify visibility before upload. Google Drive design history has not been updated.

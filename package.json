@@ -1,0 +1,11 @@
+{
+  "name": "av-merchant-engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node --test",
+    "package": "npm run build && python3 tools/package.py"
+  }
+}

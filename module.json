@@ -1,0 +1,43 @@
+{
+  "id": "av-merchant-engine",
+  "title": "AV Merchant Engine",
+  "description": "GM tools for merchant inventory, item registries and weighted pools. Experimental module port.",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "14",
+    "maximum": "14"
+  },
+  "esmodules": [
+    "scripts/module.js"
+  ],
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "6.1.2",
+          "maximum": "6.1.2"
+        }
+      }
+    ],
+    "requires": [
+      {
+        "id": "item-piles",
+        "type": "module",
+        "compatibility": {
+          "minimum": "3.3.4",
+          "maximum": "3.3.4"
+        }
+      },
+      {
+        "id": "itempilesdnd5e",
+        "type": "module",
+        "compatibility": {
+          "minimum": "1.1.0",
+          "maximum": "1.1.0"
+        }
+      }
+    ]
+  }
+}
