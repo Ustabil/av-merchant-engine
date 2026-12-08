@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { Script } from 'node:vm';
 import { createHash } from 'node:crypto';
 const hooks = new Map();
-globalThis.Hooks = { once: (event, callback) => hooks.set(event, callback) };
+const persistentHooks = new Map();
+globalThis.Hooks = { on:(event,callback)=>persistentHooks.set(event,callback), once: (event, callback) => hooks.set(event, callback) };
 const { createApi } = await import('../scripts/module.js');
 const hashes = {
   'merchant-engine': 'f037ac3ebd65edcc3a6088c8623a233a1631a951204e6d5b8a7dc41b278ca258',
@@ -79,4 +80,33 @@ test('new workspace is a guarded singleton and keeps drafts on reopen',async()=>
   const first=await api.open();first.controller.state.query='Draft query';first.rendered=false;
   assert.equal(await api.open(),first);assert.equal(first.controller.state.query,'Draft query');
   r.user.isGM=false;await assert.rejects(api.open(),/GM only/);
+});
+
+test('init wires the native v14 token launcher to the existing workspace API', async () => {
+  const r = runtime();
+  let opened = 0,
+    menus = 0;
+  r.modules.set('av-merchant-engine', {
+    api: {
+      open: async () => {
+        opened++;
+      }
+    }
+  });
+  r.settings = {
+    registerMenu: () => {
+      menus++;
+    }
+  };
+  globalThis.game = r;
+  globalThis.foundry = { applications: { api: { ApplicationV2: class {} } } };
+  hooks.get('init')();
+  const controls = { tokens: { tools: {} } };
+  persistentHooks.get('getSceneControlButtons')(controls);
+  await controls.tokens.tools['av-merchant-engine'].onChange();
+  assert.equal(opened, 1);
+  assert.equal(menus, 1);
+  r.user.isGM = false;
+  persistentHooks.get('getSceneControlButtons')(controls);
+  assert.equal(controls.tokens.tools['av-merchant-engine'], undefined);
 });

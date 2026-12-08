@@ -1,3 +1,4 @@
+import { addMerchantLauncher } from './ui/launcher.js';
 import { readFoundryTheme } from './ui/workspace-theme.js';
 import { WorkspaceController } from './ui/workspace-controller.js';
 import { createWorkspaceClass } from './ui/workspace.js';
@@ -33,6 +34,17 @@ export function createApi(runtime, tools) {
 }
 
 Hooks.once('init', () => {
+  Hooks.on('getSceneControlButtons', (controls) =>
+    addMerchantLauncher(
+      controls,
+      game,
+      () => game.modules.get(MODULE_ID).api.open(),
+      (error) => {
+        console.error('[AV Merchant Engine]', error);
+        ui.notifications.error(error.message, { permanent: true });
+      }
+    )
+  );
   class MerchantToolsMenu extends foundry.applications.api.ApplicationV2 {
     render() {
       game.modules

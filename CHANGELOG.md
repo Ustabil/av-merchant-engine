@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 — 2026-12-08 (v14 compatibility and launcher)
+
+- Add Foundry compatibility.verified = 14.370, retaining minimum/maximum generation 14, based on the DM-reported target and tested flows.
+- Add a GM-only store-icon button under Token Controls through the documented v14 getSceneControlButtons record/onChange API. It opens the existing workspace singleton.
+- Preserve other scene tools and the Settings/API launch paths; repeated control builds do not duplicate or reorder the launcher. No scene/world writes on launch.
+- Add six launcher/manifest/hook regressions (161 local tests total). Native placement/click verification remains pending.
+
 ## 0.3.0 — 2026-12-08 (bulk apply, pending live confirmation)
 
 - Implement workspace bulk apply for Restock, Rotate, Restock & Rotate and Populate showcase. Any invalid selected merchant blocks Apply.

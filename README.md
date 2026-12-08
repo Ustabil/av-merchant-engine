@@ -2,7 +2,7 @@
 
 Experimental Foundry VTT module port of three existing GM macros. Public development repository. No Foundry world data or compendium documents are included.
 
-Target: Foundry 14.370, D&D5e 6.1.2, Item Piles 3.3.4 and itempilesdnd5e 1.1.0. Both modules are required. The DM has confirmed earlier single-merchant Restock/profile editing, pool creation, dark-theme readability and the complete workspace item-import flow. v0.3.0 bulk execution still requires its own live test. See docs/TESTING.md for the precise verification scope.
+Target: Foundry 14.370, D&D5e 6.1.2, Item Piles 3.3.4 and itempilesdnd5e 1.1.0. Both modules are required. The manifest marks Foundry 14.370 as verified from the DM-reported setup and tested workflows. The DM has confirmed earlier single-merchant Restock/profile editing, pool creation, dark-theme readability and the complete workspace item-import flow. v0.3.0 bulk execution still requires its own live test. See docs/TESTING.md for the precise verification scope.
 
 ## Build and check
 
@@ -13,7 +13,7 @@ npm test
 npm run package
 ```
 
-The ZIP is `dist/av-merchant-engine.zip`. Extract its contents into a folder named `av-merchant-engine` under Foundry's `Data/modules`, then restart Foundry and enable it in a test world. In Game Settings → Configure Settings → Module Settings, choose AV Merchant Engine → Open merchant tools.
+The ZIP is `dist/av-merchant-engine.zip`. Extract its contents into a folder named `av-merchant-engine` under Foundry's `Data/modules`, then restart Foundry and enable it in a test world. As GM, select Token Controls in the left scene toolbar and click the store icon (AV Merchant Engine). In Game Settings → Configure Settings → Module Settings, AV Merchant Engine → Open merchant tools remains available as a fallback, including without an active scene.
 
 Enabling the module registers a menu and an API; it does not initialize actors, create macros or migrate data. The main menu opens one persistent workspace with Merchants, Item registry and Pools tabs. Changes are reviewed in the same window before an explicit Apply. Workspace bulk operations can apply the exact reviewed plan to selected merchants.
 

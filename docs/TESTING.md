@@ -18,9 +18,11 @@ The DM confirmed v0.2.2 dark appearance is readable, then reported the native cl
 
 The DM approved the complete workspace import test after v0.2.3: stage an unregistered compendium Item, set price, Back, review/apply, then confirm one correctly priced registry entry.
 
-## Local checks for v0.3.0
+The DM gave positive feedback on v0.3.0; exact bulk result counters and failure-case live results were not separately supplied.
 
-155 syntax, characterization, unit and mock tests cover:
+## Local checks for v0.3.1
+
+161 syntax, characterization, unit and mock tests cover:
 
 - Original macro hashes/syntax; module entry points; lifecycle registration and access/overlap guards.
 - Catalog, pool and profile parity with original source, malformed data, duplicate journals/names/UUIDs, reserved identifiers, fresh defaults, actor slot requirements and missing/renamed sources.
@@ -59,15 +61,18 @@ The browser fixture now has a persistent header/close button, with `app.element`
 
 The Chromium native-frame mock now has two merchants. It verifies Back applies nothing, two merchants complete, a second state-save failure preserves the first completion and marks possible partial state, and a second merchant changed after preview aborts with zero writes. Contrast and header-close checks remain covered. All are mock tests, not real Foundry execution.
 
-## Next DM live test: v0.3.0 bulk Restock success only
+## Launcher regressions
 
-1. Update to v0.3.0, Ctrl+F5 and confirm UI v0.3.0.
-2. Use two independently initialized test merchants with shops closed. Each should have one correctly linked managed fixed-stock item below its saved target. Do not assume a duplicated Actor has correct item owner flags.
-3. Open Merchants → Bulk merchant operations, select only those two and choose Restock.
-4. Preview selected merchants. Confirm each plan only fills the intended deficit. Back should keep the selection and apply nothing; create a new preview when ready.
-5. Apply reviewed changes. Expect Completed: 2 / Failed: 0 / Skipped: 0. Verify quantities match the preview and protected/unmanaged stock is unchanged.
+Five helper/manifest tests cover v14 tool shape/button callback, preserved neighboring tools, stable order/no duplicates, player/missing-controls handling, startup error reporting and the exact verified build. An init-hook integration test checks the registered callback calls the existing workspace API and removes a stale launcher if GM access is lost. Existing singleton tests cover reopening without losing drafts. No new browser suite was needed for these changes; actual Foundry scene-control rendering is not modeled by the DOM workspace fixture.
 
-Stop after this one success test. Failure/stale/rotation live tests follow separately. No bulk live result is claimed. No automatic rollback or retry exists; inspect possible partial failures before creating another preview.
+## Next DM live test: v0.3.1 launcher and compatibility
+
+1. Update to v0.3.1 and Ctrl+F5; confirm UI v0.3.1 in the workspace.
+2. Check module compatibility on the reported Foundry 14.370 environment (minimum/maximum 14, verified 14.370).
+3. As GM in an open scene, activate Token Controls and locate the store icon titled AV Merchant Engine.
+4. Click it and confirm the workspace opens. Click again to confirm the same instance is brought forward with its draft intact.
+
+No Apply is needed. Settings → Open merchant tools remains the fallback without an active scene. Native button rendering/clicking is not yet live-confirmed. Bulk failure/stale/rotation live tests and persistent history remain future work.
 
 ## Distribution history
 

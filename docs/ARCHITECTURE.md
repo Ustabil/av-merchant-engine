@@ -4,6 +4,7 @@ The module now runs handwritten ES modules under `scripts/`. The three root-leve
 
 | Directory / file | Responsibility |
 | --- | --- |
+| `scripts/ui/launcher.js` | GM-only native v14 Token Controls button calling the existing guarded workspace API |
 | `scripts/module.js` | Foundry lifecycle, menu/API registration and overlap guard |
 | `scripts/data/defaults.js` | Fresh legacy catalog, weighted pools and default profiles |
 | `scripts/storage/merchant-data.js` | Merchant registry and custom-pool loading/validation |
@@ -93,3 +94,10 @@ The browser fixture must preserve the native boundary: `app.element` is the enti
 The executor's optional `onWrite` callback runs immediately before document create/update/delete and state save. Existing callers default to a no-op. It records attempts, not proof of committed writes, so failed write attempts are conservatively marked possibly partial. Errors before any write are distinguished. Result rows carry ID/name/status/phase/error and planned counts. `Last bulk result` persists in controller memory across tabs/reopening, not in world data or persistent history.
 
 Preparation errors remain visible and disable Apply for the entire selection; users must make a new review after fixing the selection/data. Unsaved profile/protection drafts block their merchant's bulk preview. Cached clean actor drafts are dropped after successful/possibly partial execution so the next inspection reads actual state. Closing a running window is not cancellation; the report is available on reopening. These checks are not a multi-client transaction lock and cannot prevent a different client changing data after the last check.
+
+
+## Launcher placement and compatibility
+
+A Token Controls store-icon button uses the official v14 `getSceneControlButtons` hook (`controls.tokens.tools`, `button: true`, `onChange`). This is a stable extension point documented at https://foundryvtt.com/api/v14/functions/hookEvents.getSceneControlButtons.html and https://foundryvtt.com/api/v14/interfaces/foundry.SceneControlTool.html. A button in Actors would be contextually reasonable, but would require targeting directory HTML; the native scene tool avoids that DOM dependency. There is no extra canvas layer and the current tool is not switched by clicking a button tool. No selection or inventory mutation is performed.
+
+The launcher is GM-only, appended after existing tools, idempotent on repeated builds, and reports startup errors through the existing notification path. It opens the same singleton as Settings or `api.open()`. Missing token controls are a no-op; Settings remains the no-scene route. The manifest's verified build is 14.370, with generation 14 bounds. This expresses compatibility with the DM-reported tested environment, not exhaustive testing of all v14 builds/features. Native launcher placement/clicking still needs the DM's check.
