@@ -57,3 +57,5 @@ Public upload completed via the user's existing SSH authentication. GitHub Actio
 ## Refactor stage 1 — v0.1.1
 
 The DM confirmed v0.1.0 startup/open/cancel and Restock. The DM then approved refactoring before a unified UI/import redesign and bulk apply. The module now runs `scripts/data`, `scripts/storage`, `scripts/domain` and `scripts/ui` directly; original macros are frozen references, not the module's source of truth. See docs/ARCHITECTURE.md for boundaries and remaining inline write paths. Existing schema/flags and algorithms are preserved. 26 local syntax/unit/mock tests pass, including original-source differential comparisons. New version v0.1.1 requires the single Restock live test documented in docs/TESTING.md. No live-world writes have been made by the agent.
+
+Refactor publication verified: GitHub Actions run 48083541822 passed both check and release jobs for commit `c2dbce9`, publishing experimental v0.1.1. Its public manifest and release ZIP were downloaded; the manifests matched and all relative imports resolved within the 14 allowlisted runtime files. The agent has not performed any Foundry live test of this version.
