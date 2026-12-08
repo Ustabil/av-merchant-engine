@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 — 2026-12-08 (experimental workspace, pending live test)
+
+- Replace the tool-picker menu with one resizable ApplicationV2 workspace: Merchants, Item registry and Pools.
+- Keep per-merchant/per-pool drafts, search state, selected tabs and import basket across navigation and close/reopen in the browser session.
+- Add compendium search, drag-and-drop staging, explicit whole-GP approval, duplicate checks and import review. Registered items can be added to a pool draft.
+- Bring profile/protection/stock/item management, weighted pools, table snapshots, read-only bulk preview and JSON exports into the same window. Preserve existing dialog APIs and original macros.
+- Share the module action guard; recheck actor identity/type, inventory, catalog/pool snapshots and source identity/content before stock writes. Preserve reviewed random choices.
+- Add 32 local tests (123 total) and an optional reproducible browser mock covering navigation, drafts, search, drag/drop and registry/pool save. No Foundry live test of v0.2.0 is claimed.
+- Record DM confirmation of pool creation/reopening on v0.1.3.
+
 ## 0.1.3 — 2026-12-08 (experimental refactor, pending live test)
 
 - Extract registry addition preflight/save, pool edit preflight/save and RollTable plan/create/verification into domain commands.

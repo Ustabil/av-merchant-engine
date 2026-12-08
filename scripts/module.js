@@ -1,54 +1,87 @@
+import { WorkspaceController } from './ui/workspace-controller.js';
+import { createWorkspaceClass } from './ui/workspace.js';
 import { merchantEngine } from './ui/merchant-engine.js';
 import { itemRegistry } from './ui/item-registry-manager.js';
 import { itemPools } from './ui/item-pool-manager.js';
 
 export const MODULE_ID = 'av-merchant-engine';
+export function authorizeRuntime(runtime) {
+  if (!runtime.user?.isGM) throw new Error('GM only.');
+  if (runtime.system?.id !== 'dnd5e') throw new Error('D&D5e is required.');
+  for (const id of ['item-piles', 'itempilesdnd5e']) {
+    if (!runtime.modules.get(id)?.active) throw new Error(`Activate ${id}.`);
+  }
+}
 export function createApi(runtime, tools) {
   let busy = false;
-  const wrap = tool => async () => {
-    if (!runtime.user?.isGM) throw new Error('GM only.');
-    if (runtime.system?.id !== 'dnd5e') throw new Error('D&D5e is required.');
-    for (const id of ['item-piles', 'itempilesdnd5e']) {
-      if (!runtime.modules.get(id)?.active) throw new Error(`Activate ${id}.`);
-    }
-    if (busy) throw new Error('An AV tool is already open. Close it before continuing.');
-    busy = true;
-    try { return await tool(); }
-    finally { busy = false; }
-  };
-  return Object.freeze(Object.fromEntries(Object.entries(tools).map(([key, tool]) => [key, wrap(tool)])));
+  const wrap =
+    (tool) =>
+    async (...args) => {
+      authorizeRuntime(runtime);
+      if (busy) throw new Error('An AV tool is already open. Close it before continuing.');
+      busy = true;
+      try {
+        return await tool(...args);
+      } finally {
+        busy = false;
+      }
+    };
+  return Object.freeze(
+    Object.fromEntries(Object.entries(tools).map(([key, tool]) => [key, wrap(tool)]))
+  );
 }
 
 Hooks.once('init', () => {
   class MerchantToolsMenu extends foundry.applications.api.ApplicationV2 {
     render() {
-      game.modules.get(MODULE_ID).api.open().catch(error => {
-        console.error('[AV Merchant Engine]', error);
-        ui.notifications.error(error.message, { permanent: true });
-      });
+      game.modules
+        .get(MODULE_ID)
+        .api.open()
+        .catch((error) => {
+          console.error('[AV Merchant Engine]', error);
+          ui.notifications.error(error.message, { permanent: true });
+        });
       return this;
     }
   }
   game.settings.registerMenu(MODULE_ID, 'tools', {
-    name: 'AV Merchant Engine', label: 'Open merchant tools',
+    name: 'AV Merchant Engine',
+    label: 'Open merchant tools',
     hint: 'Merchant inventory, item registry and item pools.',
-    icon: 'fas fa-store', type: MerchantToolsMenu, restricted: true
+    icon: 'fas fa-store',
+    type: MerchantToolsMenu,
+    restricted: true
   });
 });
 
 Hooks.once('ready', () => {
-  const api = createApi(game, { merchantEngine, itemRegistry, itemPools });
-  game.modules.get(MODULE_ID).api = Object.freeze({ ...api, open: async () => {
-    if (!game.user?.isGM) throw new Error('GM only.');
-    const tool = await foundry.applications.api.DialogV2.prompt({
-      window: { title: 'AV Merchant Engine' },
-      content: '<div class="form-group"><label>Tool</label><select name="tool"><option value="merchantEngine">Merchant Engine</option><option value="itemRegistry">Item Registry</option><option value="itemPools">Item Pools</option></select></div>',
-      ok: { label: 'Open', callback: (_event, button) => button.form.elements.namedItem('tool').value },
-      rejectClose: false
-    });
-    if (tool) {
-      if (!Object.hasOwn(api, tool)) throw new Error('Unknown AV tool.');
-      return api[tool]();
+  const { workspaceTask, ...api } = createApi(game, {
+    merchantEngine,
+    itemRegistry,
+    itemPools,
+    workspaceTask: (task) => task()
+  });
+  let workspace;
+  game.modules.get(MODULE_ID).api = Object.freeze({
+    ...api,
+    open: async () => {
+      authorizeRuntime(game);
+      if (!workspace) {
+        const controller = new WorkspaceController(game, {
+          authorize: () => authorizeRuntime(game),
+          runExclusive: workspaceTask,
+          resolveUuid: (uuid) => fromUuid(uuid),
+          createJournal: (payload) => JournalEntry.create(payload),
+          createTable: (payload) => RollTable.create(payload),
+          documentType: CONST.TABLE_RESULT_TYPES.DOCUMENT,
+          replacement: () => (typeof _replace === 'function' ? _replace : undefined)
+        });
+        const Workspace = createWorkspaceClass(foundry.applications.api.ApplicationV2);
+        workspace = new Workspace(controller);
+      }
+      await workspace.render({ force: true });
+      workspace.bringToFront();
+      return workspace;
     }
-  }});
+  });
 });

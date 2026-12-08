@@ -11,7 +11,7 @@ async function scripts(directory) {
   return result;
 }
 const manifest = JSON.parse(await readFile('module.json', 'utf8'));
-for (const entry of manifest.esmodules) await access(entry);
+for (const entry of [...manifest.esmodules, ...(manifest.styles ?? [])]) await access(entry);
 const files = await scripts('scripts');
 for (const file of files) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });

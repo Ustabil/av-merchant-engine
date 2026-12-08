@@ -58,3 +58,25 @@ test('canceling each original tool dialog performs no writes', async () => {
   }
   assert.equal(prompts, 3);
 });
+test('shared API guard forwards arguments and blocks competing workspace tasks', async () => {
+  let release;
+  const api=createApi(runtime(),{dialog:()=>new Promise(resolve=>{release=resolve;}),workspaceTask:task=>task()});
+  const pending=api.dialog();
+  await assert.rejects(api.workspaceTask(()=>42),/already open/);
+  release();await pending;
+  assert.equal(await api.workspaceTask(()=>42),42);
+});
+test('new workspace is a guarded singleton and keeps drafts on reopen',async()=>{
+  const r={...runtime(),journal:[],actors:new Map(),packs:new Map(),tables:[]};
+  r.modules.set('av-merchant-engine',{});
+  globalThis.game=r;globalThis.CONST={TABLE_RESULT_TYPES:{DOCUMENT:'document'}};
+  globalThis.foundry={applications:{api:{ApplicationV2:class {
+    async render(){this.rendered=true;this.html=await this._renderHTML();return this;}
+    bringToFront(){}
+  }}}};
+  hooks.get('ready')();
+  const api=r.modules.get('av-merchant-engine').api;
+  const first=await api.open();first.controller.state.query='Draft query';first.rendered=false;
+  assert.equal(await api.open(),first);assert.equal(first.controller.state.query,'Draft query');
+  r.user.isGM=false;await assert.rejects(api.open(),/GM only/);
+});

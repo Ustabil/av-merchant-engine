@@ -1,4 +1,4 @@
-# Module structure after the third refactor
+# Module structure and unified workspace
 
 The module now runs handwritten ES modules under `scripts/`. The three root-level macro files are frozen compatibility references and remain independently runnable. They are not regenerated from module source. SHA-256 checks in the tests protect that baseline.
 
@@ -19,7 +19,12 @@ The module now runs handwritten ES modules under `scripts/`. The three root-leve
 | `scripts/domain/registry-commands.js` | Registry addition preflight, stale check, creation/update and readback |
 | `scripts/domain/pool-commands.js` | Pool-edit preflight and confirmed journal save |
 | `scripts/domain/table-commands.js` | Prepare weighted table snapshot, create reviewed plan and verify results |
-| `scripts/ui/` | Existing three dialog workflows, source preflight and presentation |
+| `scripts/domain/item-import.js` | Compendium search, supported-type/UUID validation, import defaults and duplicate-safe staging |
+| `scripts/ui/workspace-controller.js` | Session drafts and review/apply orchestration using existing commands |
+| `scripts/ui/workspace-view.js` | Escaped HTML rendering with no writes |
+| `scripts/ui/workspace.js` | Native ApplicationV2 adapter, delegated events and drop-zone handling |
+| `styles/workspace.css` | Scoped workspace layout, colors and responsive panels |
+| Other `scripts/ui/` files | Preserved dialog workflows for existing API launchers |
 
 Catalogs, pools, profiles and inventory accessors are passed explicitly into the domain factories. Importing them does not access Foundry globals. Defaults are recreated per invocation, so changing one tool's local state cannot leak into later calls. The planner retains existing weighted randomness and insertion order; the executor does not draw again.
 
@@ -27,13 +32,13 @@ Persistent flags remain in `world` and schema 1. The executor keeps the original
 
 ## Deliberate boundaries for this first slice
 
-This is not a complete UI/application redesign. Profile, protection and selected-item management now have explicit command boundaries. Their original dialogs collect input and display previews, and only invoke save/apply after confirmation. Registry/pool/table preflight and writes also have command boundaries. Foundry document creation and source lookup are passed as callbacks. The original dialogs and search presentation remain until the workspace redesign.
+The workspace uses existing command boundaries; it does not change the persistent schema. Profile, protection and selected-item management now have explicit command boundaries. Their original dialogs collect input and display previews, and only invoke save/apply after confirmation. Registry/pool/table preflight and writes also have command boundaries. Foundry document creation and source lookup are passed as callbacks. The main menu now opens the native workspace. Original dialogs remain available through the existing API methods.
 
 The merchant loader, pool-manager loader and registry-manager locator have subtly different legacy fallback/validation behavior. They share the default catalog but intentionally keep their current validation paths. Harmonizing schema behavior belongs in a separately reviewed change.
 
 ## Next slices
 
-1. Replace the dialogs with one persistent workspace; add intuitive search and drag-and-drop import at that boundary.
+1. Live-check the new workspace with the DM, then improve its usability based on feedback.
 2. Build bulk apply on the stock executor, adding all-actor preflight, per-actor rechecks and explicit completed/partial/skipped reporting. Do not pass a newly drawn plan after confirmation.
 3. Add operation history before scheduling and economy changes.
 
@@ -46,3 +51,20 @@ Profile and management saves receive the existing global `_replace` function fro
 Prepared registry additions retain approved whole-GP prices and resolve source identities before review. Save rechecks journal identity and the stored-state snapshot, writes once, and verifies readback. Pool preparation retains weight, ID, profile-capacity and source checks. Pool save rechecks pool/catalog state and actor capacity before writing. Table preparation freezes weighted ranges and source UUIDs into the reviewed plan; create rechecks pool/catalog state and table-name uniqueness before writing and verifying the new table. No existing table is overwritten. The refactor retains the old checks and their timing; it does not add a transactional lock or automatic rollback.
 
 Foundry v14 table contracts were checked against https://foundryvtt.com/api/v14/variables/CONST.TABLE_RESULT_TYPES.html and https://foundryvtt.com/api/v14/classes/foundry.documents.RollTable.html. Tests use the v14 `document` result type. These mocks do not prove live compendium access or server persistence.
+
+## Workspace state and execution
+
+`api.open()` lazily creates one ApplicationV2 instance with one controller. Opening/rendering performs reads only. Maps retain drafts for each actor/pool; the basket is keyed by source UUID. No draft is written to world settings or localStorage. Drafts survive tab changes and closing/reopening that instance, and end on world/browser reload.
+
+Review holds an exact plan plus an apply closure. Back/navigation returns to drafts; draft edits invalidate the preview. An apply attempt consumes its preview before starting, preventing blind retries after partial failures. Workspace actions and preserved API tools use the same module guard. UI controls are disabled during asynchronous work; a close during a search/action does not force the window open again.
+
+The controller rejects removed/non-merchant/token actors, stale inventory and changed pool/catalog snapshots. Stock additions recheck source UUID/name and document content after review; catalog guards run again after asynchronous source rechecks. Registry imports recheck source identity before save. These checks do not provide a multi-client transaction lock or rollback. Existing domain failures propagate into the workspace's visible error report.
+
+Search uses Item compendium indexes, up to 100 matches, with explicit errors for inaccessible/failed packs. Drag/drop accepts only top-level Item documents in Item compendia. It stops drop propagation to avoid forwarding the drop to background Foundry handlers. Both search and drop resolve the document, check supported types and duplicate names/UUIDs, and stage a reviewable entry. Non-GP/nonpositive/fractional prices require explicit approval; compendium documents are never changed by import.
+
+## Foundry v14 UI API evidence
+
+- ApplicationV2 `_renderHTML` / `_replaceHTML`: https://foundryvtt.com/api/v14/classes/foundry.applications.api.ApplicationV2.html
+- Compendium indexes and UUIDs: https://foundryvtt.com/api/v14/classes/foundry.documents.collections.CompendiumCollection.html
+
+The native window lifecycle still needs the DM's actual Foundry test. Local browser tests use a small ApplicationV2 stand-in, not the licensed Foundry client.
