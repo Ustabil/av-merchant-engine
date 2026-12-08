@@ -129,3 +129,16 @@ Per-item session drafts capture the registry baseline on first inspection; navig
 Saved usage queries include built-in/custom pool membership and initialized world-merchant profiles (fixed targets, showcase, or eligible random groups with count > 0). Fixed/showcase items are excluded from random eligibility, matching the planner. Results exclude templates and unsaved drafts, and do not claim that pool eligibility means the item is currently stocked. The UI escapes source/name/profile fields and focuses/scrolls the editor after selecting Price & usage.
 
 Price Apply writes only the existing registry journal. Existing actor inventory and source compendia are untouched. The existing catalog guard rejects stock previews made before the price change; fresh additions use the new catalog price while quantity-only restock retains existing item prices. Original macros and all existing persistent schemas remain unchanged.
+
+
+## NPC inventory presentation
+
+`domain/stock-items.js` classifies workspace stock using the existing import physical-type allowlist, excluding `weapon`/`equipment` with `system.type.value === "natural"`. This is a presentation boundary only. The merchant view filters inventory rows and stock/managed/protected totals; other documents appear in a collapsed read-only disclosure with escaped names/types. A spell scroll represented as a consumable remains a stock item. Unknown document types are displayed in the read-only section.
+
+The underlying `inventory.list`, snapshot/signatures, planner, executor and manual metadata commands still see the full actor inventory. Filtering never deletes or rewrites NPC abilities. Protection save retains existing hidden IDs, while the review lists stock entries and explains preservation. Item Piles storefront configuration and legacy dialog/macro inventories are unchanged.
+
+The exact D&D5e 6.1.2 natural type contracts were checked against:
+- https://github.com/foundryvtt/dnd5e/blob/release-6.1.2/module/data/item/weapon.mjs
+- https://github.com/foundryvtt/dnd5e/blob/release-6.1.2/module/config.mjs
+
+Local fixtures now expose Item.type as native Foundry documents do. No licensed NPC/compendium data is included.

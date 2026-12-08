@@ -62,6 +62,7 @@
         parent: actor,
         system: data.system,
         getFlag: (scope, key) => data.flags[scope]?.[key],
+        type: data.type,
         toObject: () => clone(data)
       };
       actor.items.set(item.id, item);
@@ -145,6 +146,7 @@
         parent: secondActor,
         system: secondData.system,
         getFlag: (scope, key) => secondData.flags[scope]?.[key],
+        type: secondData.type,
         toObject: () => clone(secondData)
       };
       secondActor.items.set(secondItem.id, secondItem);

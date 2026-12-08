@@ -1,4 +1,4 @@
-export const WORKSPACE_UI_VERSION = '0.5.0';
+export const WORKSPACE_UI_VERSION = '0.5.1';
 const explicit = (value) => value === 'dark' || value === 'light';
 
 export function readFoundryTheme(settings) {

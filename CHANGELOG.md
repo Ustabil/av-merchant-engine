@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1 — 2026-12-08 (NPC merchant stock view)
+
+- Filter workspace inventory/protection controls and stock totals to physical goods; keep spells, features and other NPC documents in a collapsed read-only disclosure. Natural weapons and natural armor are excluded from the stock view.
+- Preserve all actor documents, existing hidden protection flags and complete inventory snapshots/stale checks. No changes to planning, execution, imports, Item Piles storefront filters or original macros.
+- Add seven regressions (204 local tests total) and Chromium checks for stock controls, collapsed NPC documents, zero-write filtering and contrast. Native Foundry verification remains pending.
+
 ## 0.5.0 — 2026-12-08 (registry price editing and usage)
 
 - Add Price & usage details for registered items: saved pool memberships and saved world-merchant fixed/showcase/eligible random-pool references. Unsaved drafts and templates are excluded.

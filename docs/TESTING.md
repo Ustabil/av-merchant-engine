@@ -22,9 +22,9 @@ The DM gave positive feedback on v0.3.0; exact bulk result counters and failure-
 
 The DM confirmed the requested v0.4.0 single-Restock/history/persistence workflow works. This does not extend live coverage to history-save failures or crash recovery.
 
-## Local checks for v0.5.0
+## Local checks for v0.5.1
 
-197 syntax, characterization, unit and mock tests cover:
+204 syntax, characterization, unit and mock tests cover:
 
 - Original macro hashes/syntax; module entry points; lifecycle registration and access/overlap guards.
 - Catalog, pool and profile parity with original source, malformed data, duplicate journals/names/UUIDs, reserved identifiers, fresh defaults, actor slot requirements and missing/renamed sources.
@@ -79,7 +79,19 @@ Seven domain tests and six workspace tests cover exact price-only saves preservi
 
 The Chromium mock additionally filters/selects a registered item, opens the editor, edits price, uses Back, applies and inspects History, checks contrast, and compares all actor inventory objects before/after. It also opens a built-in item and checks saved fixed-profile usage and the read-only notice. Screenshot: `/tmp/av-merchant-price-editor.png`. These are synthetic document/browser mocks, not live Foundry tests.
 
-## Next DM live test: v0.5.0 imported-item price edit
+## NPC stock filter regressions
+
+Three predicate tests cover physical goods/scrolls, abilities/unknown types, and natural attacks/armor. Four workspace tests verify filtered stock totals and controls, escaped read-only NPC details, unchanged NPC documents after Restock, complete stale-state checks after a hidden spell changes, and preserved hidden protection flags. The Chromium mock checks collapsed details, expansion, physical controls only, zero writes and readable contrast; screenshot `/tmp/av-merchant-npc-filter.png`. These are synthetic mocks, not live Foundry evidence.
+
+## Next DM live test: v0.5.1 copied-NPC merchant view
+
+1. Update to v0.5.1 and Ctrl+F5; select an existing copied-NPC merchant with physical stock and retained spells/features.
+2. Confirm Inventory & protection and the stock count show physical goods only, with no spell/feature/natural-attack protection or management controls.
+3. Expand NPC abilities & other documents and confirm the original abilities remain listed read-only. Check the NPC sheet if desired.
+
+No Apply is needed for this test. Filtering does not change the Item Piles player-facing shop. Price editing from v0.5.0 remains a separate pending live test below.
+
+## Pending separate live test: v0.5.0 imported-item price edit
 
 1. Update to v0.5.0 and Ctrl+F5; confirm UI v0.5.0.
 2. In Item registry, filter to an already imported disposable test item and choose Price & usage. Note its saved price; choose a different positive whole-GP value.

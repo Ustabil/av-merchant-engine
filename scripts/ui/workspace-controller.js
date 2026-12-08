@@ -1,3 +1,4 @@
+import { isStockItem } from '../domain/stock-items.js';
 import { OperationHistory, stockHistorySubject } from '../domain/operation-history.js';
 import { createJournalHistoryStore } from '../storage/history-store.js';
 import { prepareStockOperation, applyStockOperation } from '../domain/stock-operation.js';
@@ -850,8 +851,11 @@ export class WorkspaceController {
       'Save protection',
       access
         .list(actor)
+        .filter(isStockItem)
         .map((item) => `${selected.includes(item.id) ? 'Protect' : 'Unprotect'}: ${item.name}`),
-      ['Other keep/service flags remain active. Inventory unchanged.'],
+      [
+        'Other keep/service flags remain active. Existing protection on hidden NPC documents is preserved. Inventory unchanged.'
+      ],
       async () => {
         guard();
         await saveProtection({ actor, before: draft.before, selected }, access);

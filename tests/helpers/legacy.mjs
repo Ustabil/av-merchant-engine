@@ -20,7 +20,7 @@ export function actorFixture(rows = [], state, protection = []) {
   for (const row of rows) {
     const data = { _id: row.id, name: row.name, type: 'consumable', system: { quantity: row.quantity ?? 1, price: { value: 50, denomination: 'gp' } }, flags: { world: {}, ...row.flags } };
     actor.items.set(row.id, {
-      id: row.id, name: row.name, parent: actor, system: data.system,
+      id: row.id, name: row.name, type: data.type, parent: actor, system: data.system,
       getFlag: (scope, key) => data.flags[scope]?.[key],
       toObject: () => structuredClone(data)
     });

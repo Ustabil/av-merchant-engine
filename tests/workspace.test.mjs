@@ -821,3 +821,81 @@ test('price edit invalidates old stock preview; fresh additions use new GP price
   assert.equal(f.actor.items.get('healing').system.price.value, 50);
   assert.equal(f.actor.items.get('healing').system.quantity, 10);
 });
+
+function addNpcDocuments(actor) {
+  const docs = [];
+  for (const [id, type, subtype] of [
+    ['npc-spell', 'spell', ''],
+    ['npc-feature', 'feat', ''],
+    ['npc-bite', 'weapon', 'natural'],
+    ['npc-armor', 'equipment', 'natural']
+  ]) {
+    const data = {
+      _id: id,
+      name: `NPC <${id}>`,
+      type,
+      system: { type: { value: subtype }, description: { value: 'Keep unchanged' } }
+    };
+    const item = {
+      id,
+      name: data.name,
+      type,
+      parent: actor,
+      system: data.system,
+      getFlag: () => undefined,
+      toObject: () => clone({ ...data, system: item.system })
+    };
+    actor.items.set(id, item);
+    docs.push(item);
+  }
+  return docs;
+}
+test('NPC documents are separated into a read-only disclosure; stock totals and action controls exclude them', async () => {
+  const { controller, actor, writes } = fixture();
+  const docs = addNpcDocuments(actor);
+  await select(controller);
+  const html = renderWorkspace(controller);
+  assert.match(html, /<strong>1<\/strong> stock items/);
+  assert.match(html, /NPC abilities & other documents \(4\) — read-only/);
+  for (const doc of docs) {
+    assert.ok(html.includes(`NPC &lt;${doc.id}&gt;`));
+    assert.ok(!html.includes(`data-field="protect:${doc.id}"`));
+    assert.ok(!html.includes(`data-management="${doc.id}"`));
+  }
+  assert.equal(writes.length, 0);
+});
+test('Restock preserves all NPC abilities and natural documents', async () => {
+  const { controller, actor } = fixture(),
+    docs = addNpcDocuments(actor),
+    before = docs.map((item) => item.toObject());
+  await select(controller);
+  await controller.perform('reviewStock');
+  await controller.perform('apply');
+  assert.deepEqual(
+    docs.map((item) => actor.items.get(item.id).toObject()),
+    before
+  );
+  assert.equal(actor.items.get('healing').system.quantity, 10);
+});
+test('hidden NPC changes still invalidate stock preview before inventory writes', async () => {
+  const { controller, actor, writes } = fixture();
+  addNpcDocuments(actor);
+  await select(controller);
+  await controller.perform('reviewStock');
+  actor.items.get('npc-spell').system.description.value = 'Changed by another client';
+  await assert.rejects(controller.perform('apply'), /Inventory or profile changed/);
+  assert.equal(writes.length, 0);
+});
+test('protection save preserves pre-existing hidden NPC protection flags', async () => {
+  const { controller, actor, writes } = fixture();
+  addNpcDocuments(actor);
+  await actor.setFlag('world', 'avMerchantProtectedIds', ['npc-spell']);
+  writes.length = 0;
+  await select(controller);
+  controller.edit('protect:healing', true);
+  await controller.perform('reviewProtection');
+  assert.doesNotMatch(renderWorkspace(controller), /NPC &lt;npc-spell&gt;/);
+  await controller.perform('apply');
+  assert.deepEqual(actor.getFlag('world', 'avMerchantProtectedIds'), ['healing', 'npc-spell']);
+  assert.ok(writes.every((row) => row[0] === 'actor.flag'));
+});

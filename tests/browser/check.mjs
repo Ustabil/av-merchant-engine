@@ -386,4 +386,42 @@ assert.deepEqual(errors, []);
 console.log(
   'Registry price browser mock passed: filtered selection, editor focus, draft/Back, exact reviewed save/history, unchanged actor inventory, saved profile usage and built-in read-only details.'
 );
+await page.evaluate(() => {
+  const actor = window.controller.runtime.actors.get('shop');
+  for (const [id, type, subtype] of [
+    ['npc-spell', 'spell', ''],
+    ['npc-feature', 'feat', ''],
+    ['npc-bite', 'weapon', 'natural']
+  ]) {
+    const data = { _id: id, name: `Synthetic ${id}`, type, system: { type: { value: subtype } } };
+    actor.items.set(id, {
+      ...data,
+      id,
+      parent: actor,
+      getFlag: () => undefined,
+      toObject: () => structuredClone(data)
+    });
+  }
+});
+const writesBeforeFilter = await page.evaluate(() => window.writes.length);
+await page.getByRole('button', { name: 'Merchants', exact: true }).click();
+await page.locator('[data-av-select=actor]').selectOption('shop');
+const stockCard = page
+  .locator('section.av-card')
+  .filter({ has: page.getByRole('heading', { name: 'Inventory & protection', exact: true }) });
+assert.equal(await stockCard.locator('select[data-management]').count(), 1);
+assert.equal(await stockCard.locator('input[type=checkbox]').count(), 1);
+assert.equal(await stockCard.getByText('Synthetic npc-spell', { exact: true }).isVisible(), false);
+await stockCard
+  .getByText('NPC abilities & other documents (3) — read-only', { exact: true })
+  .click();
+assert.equal(await stockCard.getByText('Synthetic npc-spell', { exact: true }).isVisible(), true);
+assert.equal(await stockCard.getByText('Synthetic npc-bite', { exact: true }).isVisible(), true);
+assert.equal(await page.evaluate(() => window.writes.length), writesBeforeFilter);
+await checkContrast();
+await page.screenshot({ path: '/tmp/av-merchant-npc-filter.png', fullPage: true });
+assert.deepEqual(errors, []);
+console.log(
+  'NPC stock filter browser mock passed: physical stock controls only, collapsed read-only abilities, natural attacks excluded, zero writes and readable contrast.'
+);
 await browser.close();

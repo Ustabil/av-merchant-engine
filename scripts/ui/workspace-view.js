@@ -1,5 +1,6 @@
 import { WORKSPACE_UI_VERSION } from './workspace-theme.js';
 import { esc as escape, FLAG, SCOPE } from '../domain/common.js';
+import { isStockItem } from '../domain/stock-items.js';
 import { registryIdentity, itemKey } from '../domain/item-import.js';
 const esc = (value) => escape(value ?? '');
 const button = (action, label, value = '', extra = '') =>
@@ -96,13 +97,15 @@ function merchants(controller, catalog, pools, access) {
             : 'Initialize merchant'
         ]
       ];
-  const stock = access.list(actor),
+  const inventory = access.list(actor),
+    stock = inventory.filter(isStockItem),
+    other = inventory.filter((item) => !isStockItem(item)),
     managed = new Map(
       (draft.old?.managed ?? [])
-        .filter((row) => access.linked(actor, row))
+        .filter((row) => stock.some((item) => item.id === row.id) && access.linked(actor, row))
         .map((row) => [row.id, row])
     );
-  return `<div class="av-toolbar">${selector}${button('reloadActor', 'Discard draft & reload')}${button('exportProfile', 'Export saved profile', '', draft.old ? '' : 'disabled')}</div>${bulk}<div class="av-summary"><span><strong>${stock.length}</strong> item documents</span><span><strong>${managed.size}</strong> managed</span><span><strong>${stock.filter((item) => access.keep(item)).length}</strong> protected</span></div><section class="av-card"><h2>Stock operations</h2><div class="av-toolbar"><label>Operation<select data-field="operation">${operations.map(([id, label]) => `<option value="${id}" ${id === draft.operation ? 'selected' : ''}>${label}</option>`).join('')}</select></label>${button('reviewStock', 'Preview stock changes', '', 'class="av-primary"')}</div>${draft.dirty && draft.old ? '<p class="av-notes">You have a profile draft. Save or reload it before changing stock.</p>' : ''}</section><section class="av-card"><h2>Merchant profile</h2>${!draft.old && draft.operation === 'initialize' ? `<details><summary>Start from a template or profile JSON</summary><label>Template<select data-field="template"><option value="wrin" ${draft.template === 'wrin' ? 'selected' : ''}>Wrin</option><option value="alchemyTest" ${draft.template === 'alchemyTest' ? 'selected' : ''}>Alchemist (TEST)</option></select></label>${button('loadTemplate', 'Replace draft with template')}<label>Custom profile JSON<textarea data-field="profileJson" rows="5">${esc(draft.profileJson)}</textarea></label>${button('loadProfileJson', 'Replace draft with JSON')}</details>` : ''}<p>Profile ID: ${esc(profile.id)}</p>${field('Profile name', 'profile:name', profile.name)}<details><summary>Fixed stock & showcase (${Object.keys(catalog).length} registered items)</summary>${table(
+  return `<div class="av-toolbar">${selector}${button('reloadActor', 'Discard draft & reload')}${button('exportProfile', 'Export saved profile', '', draft.old ? '' : 'disabled')}</div>${bulk}<div class="av-summary"><span><strong>${stock.length}</strong> stock items</span><span><strong>${managed.size}</strong> managed</span><span><strong>${stock.filter((item) => access.keep(item)).length}</strong> protected</span></div><section class="av-card"><h2>Stock operations</h2><div class="av-toolbar"><label>Operation<select data-field="operation">${operations.map(([id, label]) => `<option value="${id}" ${id === draft.operation ? 'selected' : ''}>${label}</option>`).join('')}</select></label>${button('reviewStock', 'Preview stock changes', '', 'class="av-primary"')}</div>${draft.dirty && draft.old ? '<p class="av-notes">You have a profile draft. Save or reload it before changing stock.</p>' : ''}</section><section class="av-card"><h2>Merchant profile</h2>${!draft.old && draft.operation === 'initialize' ? `<details><summary>Start from a template or profile JSON</summary><label>Template<select data-field="template"><option value="wrin" ${draft.template === 'wrin' ? 'selected' : ''}>Wrin</option><option value="alchemyTest" ${draft.template === 'alchemyTest' ? 'selected' : ''}>Alchemist (TEST)</option></select></label>${button('loadTemplate', 'Replace draft with template')}<label>Custom profile JSON<textarea data-field="profileJson" rows="5">${esc(draft.profileJson)}</textarea></label>${button('loadProfileJson', 'Replace draft with JSON')}</details>` : ''}<p>Profile ID: ${esc(profile.id)}</p>${field('Profile name', 'profile:name', profile.name)}<details><summary>Fixed stock & showcase (${Object.keys(catalog).length} registered items)</summary>${table(
     ['Item', 'GP', 'Fixed target', 'Showcase'],
     Object.keys(catalog)
       .sort()
@@ -116,13 +119,20 @@ function merchants(controller, catalog, pools, access) {
       const group = profile.random.find((g) => g.pool === id);
       return `<tr><td>${esc(id)}</td><td><input aria-label="${esc(id)} target" data-field="random:count:${id}" type="number" min="0" max="50" value="${group?.count ?? 0}"></td><td><input aria-label="${esc(id)} rotate" data-field="random:rotate:${id}" type="number" min="0" max="50" value="${group?.rotate ?? 0}"></td></tr>`;
     })
-  )}</details>${draft.old ? button('reviewProfile', 'Review profile changes') : '<p>Choose targets above, then preview Initialize merchant. No data is saved while editing.</p>'}</section><section class="av-card"><h2>Inventory & protection</h2>${table(
+  )}</details>${draft.old ? button('reviewProfile', 'Review profile changes') : '<p>Choose targets above, then preview Initialize merchant. No data is saved while editing.</p>'}</section><section class="av-card"><h2>Inventory & protection</h2><p>Stock items only. NPC abilities and other documents remain on the actor and are listed separately below.</p>${table(
     ['Item', 'Qty', 'Management', 'Protect', 'Selected item actions'],
     stock.map(
       (item) =>
         `<tr><td>${esc(item.name)}</td><td>${esc(access.qty(item))}</td><td>${esc(managed.get(item.id)?.kind ?? 'Unmanaged / detached')}${access.keep(item) ? ' · Protected' : ''}</td><td><input aria-label="Protect ${esc(item.name)}" type="checkbox" data-field="protect:${esc(item.id)}" ${draft.protection.has(item.id) ? 'checked' : ''}></td><td>${draft.old ? `<select data-management="${esc(item.id)}" aria-label="Action for ${esc(item.name)}"><option value="">Choose…</option><option value="adopt">Adopt</option><option value="release">Release (keep item)</option><option value="cleanup">Delete detached AV item</option></select>` : 'Initialize first'}</td></tr>`
     )
-  )}${button('reviewProtection', 'Review protection changes', '', draft.old ? '' : 'disabled')}</section>`;
+  )}${button('reviewProtection', 'Review protection changes', '', draft.old ? '' : 'disabled')}${
+    other.length
+      ? `<details><summary>NPC abilities & other documents (${other.length}) — read-only</summary><p>Excluded from this stock view. These documents are not deleted or changed by filtering.</p>${table(
+          ['Name', 'Type'],
+          other.map((item) => `<tr><td>${esc(item.name)}</td><td>${esc(item.type)}</td></tr>`)
+        )}</details>`
+      : ''
+  }</section>`;
 }
 function registry(controller, catalog) {
   const state = controller.state,
