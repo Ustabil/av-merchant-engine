@@ -1,10 +1,15 @@
-import { SCOPE, FLAG, clone, own, esc, assert } from '../domain/common.js';
+import { planProfileEdit, saveProfileEdit } from '../domain/profile-commands.js';
+import { saveProtection } from '../domain/protection-commands.js';
+import { isEngineTagged, prepareManagement, applyManagement } from '../domain/management-commands.js';
+import { SCOPE, FLAG, own, esc, assert } from '../domain/common.js';
 import { createDefaultProfiles } from '../data/defaults.js';
 import { loadMerchantCatalog, loadMerchantPools } from '../storage/merchant-data.js';
 import { createInventoryAccess } from '../domain/inventory.js';
 import { validateProfile } from '../domain/profiles.js';
 import { createPlanner } from '../domain/planner.js';
 import { createExecutor } from '../domain/executor.js';
+
+const replacementOperator = () => typeof _replace === 'function' ? _replace : undefined;
 
 export async function merchantEngine() {
   let items;
@@ -22,11 +27,11 @@ export async function merchantEngine() {
     return;
   }
   const profiles = createDefaultProfiles();
-  const inventory = createInventoryAccess(items);
-  const {qty,isMerchant,list,manualProtection,keep,signature,snapshot,linked} = inventory;
+  const inventoryAccess = createInventoryAccess(items);
+  const {qty,isMerchant,list,manualProtection,keep,snapshot,linked} = inventoryAccess;
   const validate = p => validateProfile(p,items,pools);
-  const plan = createPlanner(items,pools,inventory);
-  const execute = createExecutor(items,inventory);
+  const plan = createPlanner(items,pools,inventoryAccess);
+  const execute = createExecutor(items,inventoryAccess);
   // ========================================
   // 6. GM USER INTERFACE
   // ========================================
@@ -832,230 +837,7 @@ export async function merchantEngine() {
       // VALIDATE EDITED PROFILE
       // ----------------------------------------
 
-      assert(
-        edited.fixed.every(([,q]) =>
-        Number.isInteger(q) &&
-        q >= 0 &&
-        q <= 1000
-        ),
-        "Invalid fixed quantity."
-      );
-
-      assert(
-        edited.random.every(g =>
-        Number.isInteger(g.count) &&
-        g.count >= 0 &&
-        g.count <= 50 &&
-        Number.isInteger(g.rotate) &&
-        g.rotate >= 0 &&
-        g.rotate <= 50
-        ),
-        "Invalid random settings."
-      );
-
-      const nextProfile = validate({
-
-        ...p,
-
-        name:edited.name,
-
-        fixed:Object.fromEntries(
-          edited.fixed.filter(([,q]) => q > 0)
-        ),
-
-        showcase:edited.showcase,
-
-        random:edited.random.filter(
-          g => g.count > 0
-        )
-
-      });
-
-      // ----------------------------------------
-      // RECLASSIFY MANAGED ITEMS
-      // ----------------------------------------
-
-      const retained = [];
-      const changes = [];
-      const warnings = [];
-
-      for (const r of validManaged) {
-
-        const matches = nextProfile.random.filter(
-          g => own(pools[g.pool],r.name)
-        );
-
-        const group = matches.find(
-          g => g.pool === r.pool
-        ) ?? matches[0];
-
-        const kind =
-        own(nextProfile.fixed,r.name)
-        ? "fixed"
-        : nextProfile.showcase.includes(r.name)
-        ? "showcase"
-        : group
-        ? "random"
-        : null;
-
-        if (!kind) {
-
-          changes.push(
-            `${r.name}: ${r.kind} → unmanaged (kept in shop)`
-          );
-
-          continue;
-        }
-
-        const pool =
-        kind === "random" ? group.pool : null;
-
-        if (kind !== r.kind || pool !== r.pool) {
-
-          changes.push(
-            `${r.name}: ` +
-            `${r.kind}${r.pool ? `/${r.pool}` : ""} → ` +
-            `${kind}${pool ? `/${pool}` : ""}`
-          );
-        }
-
-        retained.push({
-          ...clone(r),
-                      kind,
-                      pool
-        });
-      }
-
-      const retainedIds = new Set(
-        retained.map(r => r.id)
-      );
-
-      // ----------------------------------------
-      // CHECK INVENTORY CONFLICTS
-      // ----------------------------------------
-
-      for (const n of Object.keys(nextProfile.fixed)) {
-
-        const matches = inventory.filter(
-          i => i.name === n
-        );
-
-        if (
-          matches.length &&
-          (
-            matches.length !== 1 ||
-            !retainedIds.has(matches[0].id)
-          )
-        ) {
-
-          warnings.push(
-            `${n}: existing unmanaged/duplicate stock may block restock.`
-          );
-        }
-      }
-
-      for (const g of nextProfile.random) {
-
-        const active = retained.filter(r =>
-        r.kind === "random" &&
-        r.pool === g.pool &&
-        qty(linked(a,r)) !== 0
-        ).length;
-
-        if (active > g.count) {
-
-          warnings.push(
-            `${g.pool}: ${active} existing managed items ` +
-            `exceed target ${g.count}; reduce manually ` +
-            `or let sales reduce stock.`
-          );
-        }
-
-        if (
-          nextProfile.random.some(h =>
-          h.pool !== g.pool &&
-          Object.keys(pools[g.pool]).some(
-            n => own(pools[h.pool],n)
-          )
-          )
-        ) {
-
-          warnings.push(
-            `${g.pool}: overlapping pools can limit unique draws.`
-          );
-        }
-      }
-
-      const missingShowcase =
-      nextProfile.showcase.filter(
-        n => !inventory.some(i => i.name === n)
-      );
-
-      if (missingShowcase.length) {
-
-        warnings.push(
-          `Missing showcase (not auto-added): ` +
-          missingShowcase.join(", ")
-        );
-      }
-
-      // ----------------------------------------
-      // BUILD PROFILE DIFF
-      // ----------------------------------------
-
-      const lines = Object.keys({
-        ...p.fixed,
-        ...nextProfile.fixed
-      })
-      .filter(n =>
-      (p.fixed[n] ?? 0) !==
-      (nextProfile.fixed[n] ?? 0)
-      )
-      .map(n =>
-      `${n}: ${p.fixed[n] ?? 0} → ` +
-      `${nextProfile.fixed[n] ?? 0}`
-      );
-
-      const newGroups = new Map(
-        nextProfile.random.map(g => [g.pool,g])
-      );
-
-      for (const id of poolIds) {
-
-        const prev = groups.get(id);
-        const next = newGroups.get(id);
-
-        if (
-          (prev?.count ?? 0) !== (next?.count ?? 0) ||
-          (prev?.rotate ?? 0) !== (next?.rotate ?? 0)
-        ) {
-
-          lines.push(
-            `${id}: count ${prev?.count ?? 0} → ` +
-            `${next?.count ?? 0}, rotate ` +
-            `${prev?.rotate ?? 0} → ${next?.rotate ?? 0}`
-          );
-        }
-      }
-
-      if (p.name !== nextProfile.name) {
-
-        lines.push(
-          `Name: ${p.name} → ${nextProfile.name}`
-        );
-      }
-
-      for (const n of nextProfile.showcase.filter(
-        n => !p.showcase.includes(n)
-      )) {
-        lines.push(`Showcase + ${n}`);
-      }
-
-      for (const n of p.showcase.filter(
-        n => !nextProfile.showcase.includes(n)
-      )) {
-        lines.push(`Showcase - ${n}`);
-      }
+      const {nextProfile,retained,changes,warnings,lines} = planProfileEdit({actor:a,profile:p,edited,context:{inventory,validManaged,groups,poolIds}},items,pools,inventoryAccess);
 
       const htmlList = rows => rows.length
 
@@ -1108,43 +890,7 @@ export async function merchantEngine() {
       // SAVE PROFILE
       // ----------------------------------------
 
-      assert(
-        snapshot(a) === beforeEdit,
-             "Inventory or profile changed. Run again."
-      );
-
-      assert(
-        typeof _replace === "function",
-        "Foundry V14 replacement operator unavailable. Nothing saved."
-      );
-
-      const next = {
-
-        ...clone(old),
-
- profile:nextProfile,
-
- managed:retained,
-
- lastOperation:"editProfile",
-
- lastRun:Date.now()
-
-      };
-
-      await a.update({
-        [`flags.${SCOPE}.${FLAG}`]:_replace(next)
-      });
-
-      const saved = a.getFlag(SCOPE,FLAG);
-
-      assert(
-        JSON.stringify(saved?.profile) ===
-        JSON.stringify(next.profile) &&
-        JSON.stringify(saved?.managed) ===
-        JSON.stringify(next.managed),
-             "Profile verification failed. Inspect Actor flags before retry."
-      );
+      const saved = await saveProfileEdit({actor:a,old,nextProfile,retained,before:beforeEdit,replace:replacementOperator()},inventoryAccess);
 
       console.log("[AV Profile Editor]",{
         profile:saved.profile,
@@ -1406,22 +1152,7 @@ export async function merchantEngine() {
       // SAVE ACTOR METADATA
       // ----------------------------------------
 
-      assert(
-        snapshot(a) === before,
-             "Inventory or protection changed. Run again."
-      );
-
-      await a.setFlag(
-        SCOPE,
-        "avMerchantProtectedIds",
-        selected
-      );
-
-      assert(
-        JSON.stringify(manualProtection(a)) ===
-        JSON.stringify(selected),
-             "Protection readback failed."
-      );
+      await saveProtection({actor:a,before,selected},inventoryAccess);
 
       ui.notifications.info(
         `AV: protection saved for ${selected.length} items. ` +
@@ -1448,17 +1179,7 @@ export async function merchantEngine() {
         .map(r => [r.id,r])
       );
 
-      const tagged = i =>
-      own(items,i.name) && (
-        (
-          i.getFlag(SCOPE,"avMerchantOwner") === a.uuid &&
-          i.getFlag(SCOPE,"avMerchantSource") === items[i.name][0]
-        ) ||
-        (
-          legacy &&
-          i.getFlag(SCOPE,"avWrinSource") === items[i.name][0]
-        )
-      );
+      const tagged = i => isEngineTagged(a,i,legacy,items);
 
       const role = i =>
       records.get(i.id)?.kind ??
@@ -1536,164 +1257,9 @@ export async function merchantEngine() {
 
       if (!request) return;
 
-      assert(
-        request.id,
-        "No item selected or item selector failed."
-      );
-
       console.log("[AV Inventory Management]", request);
-
-      const i = a.items.get(request.id);
-
-      assert(
-        i && snapshot(a) === before,
-             "Inventory changed; reopen manager."
-      );
-
-      const r = records.get(i.id);
-
-      const next = clone(old);
-
-      let adopted = null;
-      let message;
-
-      // ----------------------------------------
-      // ADOPT ITEM
-      // ----------------------------------------
-
-      if (request.op === "adopt") {
-
-        assert(
-          !r && own(items,i.name),
-               "Select an unmanaged registered item."
-        );
-
-        assert(
-          inventory.filter(x=>x.name===i.name).length === 1,
-               "Duplicate name: resolve manually first."
-        );
-
-        const uuid = items[i.name][0];
-
-        const source = await fromUuid(uuid);
-
-        assert(
-          source?.documentName === "Item" &&
-          source.name === i.name,
-          "Registry source missing or renamed."
-        );
-
-        const origin =
-        i.toObject()._stats?.compendiumSource;
-
-        assert(
-          tagged(i) || origin === uuid,
-               "Source UUID not verified. This item cannot be safely adopted."
-        );
-
-        const group = p.random.filter(
-          g => own(pools[g.pool],i.name)
-        );
-
-        const kind =
-        own(p.fixed,i.name)
-        ? "fixed"
-        : p.showcase.includes(i.name)
-        ? "showcase"
-        : group.length === 1
-        ? "random"
-        : null;
-
-        assert(
-          kind,
-          "Item has no unique role in this profile. Edit profile first."
-        );
-
-        const pool =
-        kind === "random"
-        ? group[0].pool
-        : null;
-
-        if (kind === "random") {
-
-          const count = [...records.values()]
-          .filter(x =>
-          x.kind === "random" &&
-          x.pool === pool &&
-          qty(linked(a,x)) > 0
-          ).length;
-
-          assert(
-            qty(i) === 1 &&
-            count < group[0].count,
-            "Random adoption needs quantity 1 and a free pool slot."
-          );
-        }
-
-        adopted = {
-          id:i.id,
-          name:i.name,
-          kind,
-          pool
-        };
-
-        message =
-        `ADOPT ${i.name} as ${kind}` +
-        `${pool ? ` / ${pool}` : ""}. ` +
-        `Quantity and price unchanged. ` +
-        `Record current item state as baseline.`;
-
-        // ----------------------------------------
-        // RELEASE ITEM
-        // ----------------------------------------
-
-      } else if (request.op === "release") {
-
-        assert(
-          r,
-          "Item is not managed."
-        );
-
-        next.managed = next.managed.filter(
-          x => x.id !== i.id
-        );
-
-        message =
-        `RELEASE ${i.name}. ` +
-        `Item stays in shop; it is no longer managed.`;
-
-        // ----------------------------------------
-        // CLEANUP DETACHED ITEM
-        // ----------------------------------------
-
-      } else if (request.op === "cleanup") {
-
-        assert(
-          !r && tagged(i) && !keep(i),
-               "Cleanup requires an unprotected, detached AV item."
-        );
-
-        assert(
-          i.type !== "container" &&
-          !inventory.some(
-            x => x.system?.container === i.id
-          ),
-          "Containers or items with contents must be handled manually."
-        );
-
-        next.managed = next.managed.filter(
-          x => x.id !== i.id
-        );
-
-        message =
-        `DELETE ${qty(i)} × ${i.name} from ${a.name}. ` +
-        `This removes the embedded item document.`;
-
-      } else {
-
-        throw new Error("Unknown action.");
-
-      }
+      const prepared = await prepareManagement({actor:a,profile:p,old,legacy,before,request},items,pools,inventoryAccess,uuid => fromUuid(uuid));
+      const {item:i,message} = prepared;
 
       // ----------------------------------------
       // PREVIEW
@@ -1727,81 +1293,7 @@ export async function merchantEngine() {
 
       if (!yes) return;
 
-      assert(
-        snapshot(a) === before,
-             "Inventory or profile changed. Run again."
-      );
-
-      assert(
-        typeof _replace === "function",
-        "Foundry replacement operator unavailable."
-      );
-
-      // ----------------------------------------
-      // APPLY
-      // ----------------------------------------
-
-      if (adopted) {
-
-        if (
-          i.getFlag(SCOPE,"avMerchantOwner") !== a.uuid ||
-          i.getFlag(SCOPE,"avMerchantSource") !== items[i.name][0]
-        ) {
-
-          await i.update({
-
-            [`flags.${SCOPE}.avMerchantOwner`]:
-            a.uuid,
-
-            [`flags.${SCOPE}.avMerchantSource`]:
-            items[i.name][0]
-
-          });
-        }
-
-        const current = a.items.get(i.id);
-
-        assert(
-          linked(a,adopted),
-               "Adoption flags not verified."
-        );
-
-        adopted.signature = signature(current);
-
-        next.managed = next.managed
-        .filter(x => x.id !== i.id)
-        .concat(adopted);
-
-      } else if (request.op === "cleanup") {
-
-        await a.deleteEmbeddedDocuments(
-          "Item",
-          [i.id]
-        );
-
-        assert(
-          !a.items.has(i.id),
-               "Deletion failed."
-        );
-      }
-
-      // ----------------------------------------
-      // SAVE STATE
-      // ----------------------------------------
-
-      next.lastOperation = request.op;
-      next.lastRun = Date.now();
-
-      await a.update({
-        [`flags.${SCOPE}.${FLAG}`]:_replace(next)
-      });
-
-      assert(
-        JSON.stringify(
-          a.getFlag(SCOPE,FLAG)?.managed
-        ) === JSON.stringify(next.managed),
-             "Management readback failed."
-      );
+      await applyManagement({actor:a,before,request,prepared,replace:replacementOperator()},items,inventoryAccess);
 
       ui.notifications.info(
         `AV: ${request.op} complete – ${i.name}`

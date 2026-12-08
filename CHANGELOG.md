@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.2 — 2026-12-08 (experimental refactor, pending live test)
+
+- Extract profile-edit planning/save, protection save and selected-item adopt/release/cleanup preparation/apply into explicit domain commands.
+- Keep original confirmation text, metadata replacement semantics, source/protection/container guards, stale-state checks and partial-failure reporting.
+- Add 30 differential mock scenarios for these commands; 56 local tests in total.
+- Record DM confirmation of v0.1.1 Restock. No new UI workflow or data migration.
+
 ## 0.1.1 — 2026-12-08 (experimental refactor, pending live test)
 
 - Run modular source directly instead of generated copies of the original macros.
