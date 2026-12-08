@@ -1,3 +1,5 @@
+import { prepareStockOperation, applyStockOperation } from '../domain/stock-operation.js';
+import { createBulkOperation } from '../domain/bulk-operation.js';
 import { assert, clone, FLAG, SCOPE } from '../domain/common.js';
 import { createDefaultProfiles } from '../data/defaults.js';
 import { createPoolData } from '../storage/pool-data.js';
@@ -5,8 +7,6 @@ import { locateRegistry } from '../storage/registry-data.js';
 import { loadMerchantPools } from '../storage/merchant-data.js';
 import { createInventoryAccess } from '../domain/inventory.js';
 import { validateProfile } from '../domain/profiles.js';
-import { createPlanner } from '../domain/planner.js';
-import { createExecutor } from '../domain/executor.js';
 import { planProfileEdit, saveProfileEdit } from '../domain/profile-commands.js';
 import { saveProtection } from '../domain/protection-commands.js';
 import { prepareManagement, applyManagement } from '../domain/management-commands.js';
@@ -40,6 +40,8 @@ export class WorkspaceController {
       export: null,
       bulkIds: new Set(),
       bulkOperation: 'restock',
+      bulkResult: null,
+      showBulkResult: false,
       basket: new Map(),
       actors: new Map(),
       pools: new Map(),
@@ -230,6 +232,7 @@ export class WorkspaceController {
     }
     if (action === 'tab') {
       assert(['merchants', 'registry', 'pools'].includes(value), 'Unknown tab.');
+      this.state.showBulkResult = false;
       this.state.tab = value;
       this.state.review = null;
       this.state.export = null;
@@ -318,6 +321,15 @@ export class WorkspaceController {
       this.state.export = { title: 'Saved merchant profile JSON', data: draft.old.profile };
       return;
     }
+    if (action === 'dismissBulkResult') {
+      this.state.showBulkResult = false;
+      return;
+    }
+    if (action === 'viewBulkResult') {
+      this.state.showBulkResult = true;
+      this.state.review = null;
+      return;
+    }
     if (action === 'reviewBulk') return this.reviewBulk();
     if (action === 'reviewImport') return this.reviewImport();
     if (action === 'reviewPool') return this.reviewPool();
@@ -356,8 +368,14 @@ export class WorkspaceController {
       );
       this.state.review = null;
       try {
-        await review.apply();
-        this.state.notice = `${review.title}: complete.`;
+        const result = await review.apply();
+        if (result?.kind === 'bulk') {
+          this.state.bulkResult = result;
+          this.state.showBulkResult = true;
+          this.state.notice = result.failed
+            ? 'Bulk operation stopped. Review the result below.'
+            : 'Bulk operation complete.';
+        } else this.state.notice = `${review.title}: complete.`;
       } catch (error) {
         throw new Error(
           `${error.message} No automatic rollback. Inspect the affected data before retry; an operation may be partially applied.`
@@ -368,53 +386,96 @@ export class WorkspaceController {
     throw new Error('Unknown workspace action.');
   }
   setReview(title, lines, notes, apply) {
+    this.state.showBulkResult = false;
     this.state.review = { title, lines, notes, apply };
   }
   async reviewBulk() {
-    const { catalog, pools, access } = this.data(),
+    const { data, catalog, pools, access } = this.data(),
+      entries = [],
       lines = [],
-      notes = ['Read-only bulk preview. New previews draw new random plans.'];
+      notes = [
+        'Execution uses this exact reviewed plan, in the order shown. Keep all selected merchants closed to players. No automatic rollback.'
+      ];
+    const snapshot = this.poolSnapshot(data),
+      operation = this.state.bulkOperation;
     assert(this.state.bulkIds.size, 'Select at least one merchant for bulk preview.');
     assert(
-      ['restock', 'rotate', 'full', 'showcase'].includes(this.state.bulkOperation),
+      ['restock', 'rotate', 'full', 'showcase'].includes(operation),
       'Invalid bulk operation.'
     );
+    let errors = 0;
     for (const id of this.state.bulkIds) {
       const actor = this.runtime.actors.get(id);
       try {
-        assert(actor && !actor.isToken && access.isMerchant(actor), 'Merchant unavailable.');
+        assert(
+          actor?.documentName === 'Actor' && !actor.isToken && access.isMerchant(actor),
+          'Merchant unavailable.'
+        );
         const old = actor.getFlag(SCOPE, FLAG);
         assert(old?.schema === 1 && Array.isArray(old.managed), 'Invalid merchant state.');
-        const before = access.snapshot(actor),
-          profile = validateProfile(old.profile, catalog, pools),
-          plan = createPlanner(catalog, pools, access)(
-            actor,
-            profile,
-            old,
-            this.state.bulkOperation
-          );
-        for (const row of plan.add) {
-          const item = await this.services.resolveUuid(catalog[row.name][0]);
-          assert(
-            item?.documentName === 'Item' && item.name === row.name,
-            `Missing or renamed source: ${row.name}`
-          );
-        }
-        assert(access.snapshot(actor) === before, 'Merchant changed during preview.');
-        lines.push(
-          `${actor.name}: +${plan.add.length} / ~${plan.update.length} / -${plan.remove.length}`,
-          ...plan.add.map((row) => `${actor.name}: ADD ${row.quantity} × ${row.name}`),
-          ...plan.update.map(
-            (row) => `${actor.name}: RESTOCK ${row.name}: ${row.from} → ${row.to}`
-          ),
-          ...plan.remove.map((row) => `${actor.name}: REMOVE ${row.name}`)
+        const draft = this.state.actors.get(id);
+        assert(
+          !draft?.dirty && !draft?.protectionDirty,
+          'Save or discard this merchant’s profile/protection draft before bulk preview.'
         );
-        notes.push(...plan.notes.map((note) => `${actor.name}: ${note}`));
+        const guard = () => {
+          assert(
+            this.runtime.actors.get(id) === actor && !actor.isToken && access.isMerchant(actor),
+            'Merchant is no longer available.'
+          );
+          this.catalogGuard(data, catalog, snapshot)();
+        };
+        const entry = await prepareStockOperation({
+          actor,
+          profile: old.profile,
+          state: old,
+          operation,
+          items: catalog,
+          pools,
+          access,
+          resolveUuid: (uuid) => this.services.resolveUuid(uuid),
+          guard
+        });
+        entries.push(entry);
+        const plan = entry.plan;
+        lines.push(
+          `${entry.name}: +${plan.add.length} / ~${plan.update.length} / -${plan.remove.length}`,
+          ...plan.add.map(
+            (row) =>
+              `${entry.name}: ADD ${row.quantity} × ${row.name} (${catalog[row.name][1]} gp each)`
+          ),
+          ...plan.update.map(
+            (row) => `${entry.name}: RESTOCK ${row.name}: ${row.from} → ${row.to}`
+          ),
+          ...plan.remove.map((row) => `${entry.name}: REMOVE ${row.name}`)
+        );
+        notes.push(...plan.notes.map((note) => `${entry.name}: ${note}`));
       } catch (error) {
+        errors++;
         notes.push(`${actor?.name ?? id}: ERROR — ${error.message}`);
       }
     }
-    this.setReview('Bulk preview (read only)', lines, notes, null);
+    if (errors) {
+      this.setReview(
+        'Bulk preview blocked',
+        lines,
+        [
+          ...notes,
+          'Resolve every error and review the complete selection again. Nothing can be applied from this preview.'
+        ],
+        null
+      );
+      return;
+    }
+    const batch = createBulkOperation(entries, operation);
+    this.setReview(`Bulk ${operation}: ${entries.length} merchants`, lines, notes, async () => {
+      const report = await batch.apply();
+      // Drop only clean cached merchant drafts; their saved baseline may have changed.
+      // Do not read or write world state while building a result report.
+      for (const row of report.rows)
+        if (row.status === 'completed' || row.possiblyPartial) this.state.actors.delete(row.id);
+      return report;
+    });
   }
   async reviewImport() {
     const { catalog } = this.data(),
@@ -555,24 +616,18 @@ export class WorkspaceController {
         : ['initialize'];
     const operation = draft.operation;
     assert(allowed.includes(operation), 'Invalid stock operation.');
-    const profile = validateProfile(draft.profile, catalog, pools),
-      plan = createPlanner(catalog, pools, access)(actor, profile, draft.old, operation),
-      sources = new Map(),
-      fingerprints = new Map();
-    for (const row of plan.add) {
-      const uuid = catalog[row.name][0],
-        item = await this.services.resolveUuid(uuid);
-      assert(
-        item?.documentName === 'Item' && item.name === row.name && item.uuid === uuid,
-        `Missing or renamed source: ${row.name}`
-      );
-      sources.set(row.name, item);
-      fingerprints.set(row.name, JSON.stringify(item.toObject()));
-    }
-    assert(
-      access.snapshot(actor) === draft.before,
-      'Merchant changed during preview. Reload before continuing.'
-    );
+    const prepared = await prepareStockOperation({
+      actor,
+      profile: draft.profile,
+      state: draft.old,
+      operation,
+      items: catalog,
+      pools,
+      access,
+      resolveUuid: (uuid) => this.services.resolveUuid(uuid),
+      guard
+    });
+    const plan = prepared.plan;
     this.setReview(
       `${actor.name}: ${operation}`,
       [
@@ -584,21 +639,7 @@ export class WorkspaceController {
       ],
       plan.notes,
       async () => {
-        guard();
-        for (const [name, fingerprint] of fingerprints) {
-          const item = await this.services.resolveUuid(catalog[name][0]);
-          assert(
-            item?.name === name &&
-              item.uuid === catalog[name][0] &&
-              JSON.stringify(item.toObject()) === fingerprint,
-            `Source changed: ${name}. Review again.`
-          );
-        }
-        guard();
-        await createExecutor(
-          catalog,
-          access
-        )({ actor, profile, plan, sources, before: draft.before, operation });
+        await applyStockOperation(prepared);
         draft.dirty = false;
         this.refreshActor();
         draft.operation = 'restock';

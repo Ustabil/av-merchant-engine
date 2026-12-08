@@ -450,7 +450,7 @@ test('editing any draft invalidates a preview without losing the draft', async (
   assert.equal(controller.state.review, null);
   assert.equal(controller.actorDraft().profile.name, 'Newer draft');
 });
-test('native bulk preview remains read only and reports unavailable selected merchants', async () => {
+test('invalid native bulk selection blocks Apply and reports unavailable merchants', async () => {
   const { controller, writes } = fixture();
   controller.edit('bulk:shop', true);
   controller.edit('bulk:missing', true);
@@ -590,4 +590,50 @@ test('frame close remains enabled while workspace search is pending', async () =
   release(new Map());
   await pending;
   assert.equal(closeButton.disabled, false);
+});
+test('valid native bulk preview applies and retains a structured result for reopening', async () => {
+  const { controller, actor, writes } = fixture();
+  controller.edit('bulk:shop', true);
+  await controller.perform('reviewBulk');
+  assert.equal(typeof controller.state.review.apply, 'function');
+  assert.equal(writes.length, 0);
+  await controller.perform('apply');
+  assert.equal(actor.items.get('healing').system.quantity, 10);
+  assert.equal(controller.state.bulkResult.completed, 1);
+  assert.match(renderWorkspace(controller), /BULK RESULT/);
+  await controller.perform('dismissBulkResult');
+  await controller.perform('viewBulkResult');
+  assert.match(renderWorkspace(controller), /Completed: 1/);
+  assert.equal(controller.state.review, null);
+});
+test('bulk preview blocks any selected merchant with unsaved local drafts', async () => {
+  const { controller, writes } = fixture();
+  await select(controller);
+  controller.edit('profile:name', 'Draft name');
+  controller.edit('bulk:shop', true);
+  await controller.perform('reviewBulk');
+  assert.equal(controller.state.review.apply, null);
+  assert.ok(controller.state.review.notes.some((note) => note.includes('draft')));
+  assert.equal(writes.length, 0);
+});
+test('Back from a native bulk preview applies nothing', async () => {
+  const { controller, writes } = fixture();
+  controller.edit('bulk:shop', true);
+  await controller.perform('reviewBulk');
+  await controller.perform('back');
+  assert.equal(writes.length, 0);
+  assert.equal(controller.state.review, null);
+});
+test('native bulk apply failure is reported and cannot retry the consumed preview', async () => {
+  const { controller, actor } = fixture();
+  controller.edit('bulk:shop', true);
+  await controller.perform('reviewBulk');
+  actor.setFlag = async () => {
+    throw new Error('State failure');
+  };
+  await controller.perform('apply');
+  assert.equal(controller.state.bulkResult.failed, 1);
+  assert.equal(controller.state.bulkResult.rows[0].possiblyPartial, true);
+  assert.match(renderWorkspace(controller), /possibly partial/);
+  await assert.rejects(controller.perform('apply'), /Review changes first/);
 });

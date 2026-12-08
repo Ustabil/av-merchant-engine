@@ -43,9 +43,9 @@
         flags: {
           world: {
             avMerchantOwner: 'Actor.shop',
-            avMerchantSource: catalog['Potion of Healing'][0],
-          },
-        },
+            avMerchantSource: catalog['Potion of Healing'][0]
+          }
+        }
       };
       const actor = {
         id: 'shop',
@@ -54,11 +54,7 @@
         documentName: 'Actor',
         items: new Map(),
         getFlag: (scope, key) =>
-          scope === 'item-piles'
-            ? { type: 'merchant' }
-            : key === 'avMerchantEngineV1'
-              ? engine
-              : [],
+          scope === 'item-piles' ? { type: 'merchant' } : key === 'avMerchantEngineV1' ? engine : []
       };
       const item = {
         id: 'healing',
@@ -66,7 +62,7 @@
         parent: actor,
         system: data.system,
         getFlag: (scope, key) => data.flags[scope]?.[key],
-        toObject: () => clone(data),
+        toObject: () => clone(data)
       };
       actor.items.set(item.id, item);
       let engine = {
@@ -76,7 +72,7 @@
           name: 'Test profile',
           fixed: { 'Potion of Healing': 10 },
           random: [],
-          showcase: [],
+          showcase: []
         },
         managed: [
           {
@@ -84,9 +80,9 @@
             name: item.name,
             kind: 'fixed',
             pool: null,
-            signature: access.signature(item),
-          },
-        ],
+            signature: access.signature(item)
+          }
+        ]
       };
       const source = (name, id) => ({
         name,
@@ -99,14 +95,14 @@
           name,
           type: 'consumable',
           system: { price: { value: 20, denomination: 'gp' } },
-          flags: {},
-        }),
+          flags: {}
+        })
       });
       const sources = new Map(
         ['tonic', 'elixir'].map((id) => {
           const item = source(id === 'tonic' ? 'New tonic' : 'New elixir', id);
           return [item.uuid, item];
-        }),
+        })
       );
       for (const [name, [uuid]] of Object.entries(catalog))
         sources.set(uuid, { ...source(name, 'legacy'), uuid });
@@ -115,18 +111,57 @@
         collection: 'test.items',
         metadata: { label: 'Test compendium' },
         getIndex: async () =>
-          new Map([
-            ['tonic', { _id: 'tonic', name: 'New tonic', type: 'consumable' }],
-          ]),
+          new Map([['tonic', { _id: 'tonic', name: 'New tonic', type: 'consumable' }]])
       };
       const runtime = {
         user: { isGM: true },
         journal: [],
         actors: new Map([[actor.id, actor]]),
         tables: [],
-        packs: new Map([[pack.collection, pack]]),
+        packs: new Map([[pack.collection, pack]])
       };
       window.writes = [];
+      const secondData = clone(data);
+      secondData.flags.world.avMerchantOwner = 'Actor.shop2';
+      let secondEngine = clone(engine);
+      const secondActor = {
+        id: 'shop2',
+        uuid: 'Actor.shop2',
+        name: 'Second merchant',
+        documentName: 'Actor',
+        items: new Map(),
+        getFlag: (scope, key) =>
+          scope === 'item-piles'
+            ? { type: 'merchant' }
+            : key === 'avMerchantEngineV1'
+              ? secondEngine
+              : []
+      };
+      const secondItem = {
+        id: 'healing',
+        name: secondData.name,
+        parent: secondActor,
+        system: secondData.system,
+        getFlag: (scope, key) => secondData.flags[scope]?.[key],
+        toObject: () => clone(secondData)
+      };
+      secondActor.items.set(secondItem.id, secondItem);
+      secondEngine.managed[0].signature = access.signature(secondItem);
+      runtime.actors.set(secondActor.id, secondActor);
+      for (const a of [actor, secondActor]) {
+        a.updateEmbeddedDocuments = async (type, rows) => {
+          window.writes.push({ kind: 'stock-update', actor: a.id, rows: clone(rows) });
+          for (const row of rows) a.items.get(row._id).system.quantity = row['system.quantity'];
+        };
+        a.setFlag = async (scope, key, value) => {
+          window.writes.push({ kind: 'engine-save', actor: a.id });
+          if (a.id === 'shop2' && window.failSecondState)
+            throw new Error('Simulated state failure');
+          if (a.id === 'shop') engine = clone(value);
+          else secondEngine = clone(value);
+        };
+      }
+
       const services = {
         themeConfig: () => window.coreTheme ?? {},
         authorize() {},
@@ -143,14 +178,14 @@
               setFlag: async (scope, key, value) => {
                 window.writes.push(value);
                 flags[key] = clone(value);
-              },
+              }
             };
           runtime.journal.push(doc);
           return doc;
         },
         createTable: async () => {
           throw new Error('Not used');
-        },
+        }
       };
       class MockApplication {
         constructor() {
@@ -160,8 +195,7 @@
           this.element = this.frame;
           this.header = document.createElement('header');
           this.header.className = 'window-header';
-          this.header.innerHTML =
-            '<button type="button" aria-label="Close workspace">×</button>';
+          this.header.innerHTML = '<button type="button" aria-label="Close workspace">×</button>';
           this.header.querySelector('button').onclick = () => this.close();
           this.content = document.createElement('section');
           this.content.className = 'window-content';

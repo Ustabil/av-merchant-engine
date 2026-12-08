@@ -216,4 +216,59 @@ assert.equal(await page.evaluate(() => window.writes.length), 2);
 console.log(
   'Native-frame mock: close remains enabled after navigation and during async search; close/reopen preserves drafts.'
 );
+// Native bulk review, Back, success, mid-run failure and all-merchant stale preflight.
+await page.getByRole('button', { name: 'Merchants', exact: true }).click();
+await page.getByRole('button', { name: 'Discard draft & reload', exact: true }).click();
+await page.getByText('Bulk merchant operations', { exact: true }).click();
+await page.locator('[data-field="bulk:shop"]').check();
+await page.locator('[data-field="bulk:shop2"]').check();
+await page.getByRole('button', { name: 'Preview selected merchants', exact: true }).click();
+await page.getByRole('button', { name: 'Back to draft', exact: true }).click();
+assert.equal(await page.evaluate(() => window.writes.length), 2);
+await page.getByText('Bulk merchant operations', { exact: true }).click();
+await page.getByRole('button', { name: 'Preview selected merchants', exact: true }).click();
+await page.getByRole('button', { name: 'Apply reviewed changes', exact: true }).click();
+await page.getByRole('heading', { name: 'Bulk complete', exact: true }).waitFor();
+assert.equal(await page.evaluate(() => window.controller.state.bulkResult.completed), 2);
+assert.equal(await page.evaluate(() => window.writes.length), 6);
+await checkContrast();
+await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
+await page.evaluate(() => {
+  for (const actor of window.controller.runtime.actors.values())
+    actor.items.get('healing').system.quantity = 2;
+  window.failSecondState = true;
+});
+await page.getByText('Bulk merchant operations', { exact: true }).click();
+await page.getByRole('button', { name: 'Preview selected merchants', exact: true }).click();
+await page.getByRole('button', { name: 'Apply reviewed changes', exact: true }).click();
+await page.getByRole('heading', { name: 'Bulk stopped at first failure', exact: true }).waitFor();
+assert.deepEqual(
+  await page.evaluate(() => window.controller.state.bulkResult.rows.map((row) => row.status)),
+  ['completed', 'failed']
+);
+assert.equal(
+  await page.evaluate(() => window.controller.state.bulkResult.rows[1].possiblyPartial),
+  true
+);
+await page.screenshot({ path: '/tmp/av-merchant-bulk-result.png', fullPage: true });
+await page.getByRole('button', { name: 'Back to workspace', exact: true }).click();
+await page.evaluate(() => {
+  window.failSecondState = false;
+});
+await page.getByText('Bulk merchant operations', { exact: true }).click();
+await page.getByRole('button', { name: 'Preview selected merchants', exact: true }).click();
+const beforeStale = await page.evaluate(() => window.writes.length);
+await page.evaluate(() => {
+  window.controller.runtime.actors.get('shop2').items.get('healing').system.quantity = 3;
+});
+await page.getByRole('button', { name: 'Apply reviewed changes', exact: true }).click();
+await page.getByRole('heading', { name: 'Bulk stopped at first failure', exact: true }).waitFor();
+assert.equal(await page.evaluate(() => window.writes.length), beforeStale);
+assert.equal(await page.evaluate(() => window.controller.state.bulkResult.completed), 0);
+assert.equal(await page.evaluate(() => window.controller.state.bulkResult.skipped), 1);
+assert.equal(await page.getByRole('button', { name: 'Close workspace' }).isEnabled(), true);
+assert.deepEqual(errors, []);
+console.log(
+  'Bulk browser mock passed: review/Back, two merchants completed, partial failure report and zero-write stale preflight.'
+);
 await browser.close();

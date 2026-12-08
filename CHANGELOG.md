@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — 2026-12-08 (bulk apply, pending live confirmation)
+
+- Implement workspace bulk apply for Restock, Rotate, Restock & Rotate and Populate showcase. Any invalid selected merchant blocks Apply.
+- Share stock preparation, source checks and the existing executor between individual/workspace bulk operations. Freeze the reviewed plan and source payloads; never redraw after approval.
+- Validate every merchant before the first write, repeat inventory checks after async preflight and recheck each merchant before execution. Stop at the first failure; report completed, failed/possibly-partial and skipped merchants. No rollback or automatic retry.
+- Verify engine-state readback, track attempted write phases and keep the most recent bulk report in the current workspace session. Preserve original macros/dialog API behavior.
+- Add 21 regressions (155 local tests total) and native-frame browser scenarios for success, Back, partial failure and zero-write stale preflight. Record DM approval of the complete single-item workspace import test.
+
 ## 0.2.3 — 2026-12-08 (window-control fix, pending live confirmation)
 
 - Restrict the busy-state lock to inputs/selects/textareas/buttons inside `.av-workspace`, leaving Foundry header controls enabled.

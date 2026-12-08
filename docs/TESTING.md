@@ -16,9 +16,11 @@ The DM reported v0.2.1 remained light/unreadable with Dark selected in Foundry. 
 
 The DM confirmed v0.2.2 dark appearance is readable, then reported the native close button becoming disabled after navigation.
 
-## Local checks for v0.2.3
+The DM approved the complete workspace import test after v0.2.3: stage an unregistered compendium Item, set price, Back, review/apply, then confirm one correctly priced registry entry.
 
-134 syntax, characterization, unit and mock tests cover:
+## Local checks for v0.3.0
+
+155 syntax, characterization, unit and mock tests cover:
 
 - Original macro hashes/syntax; module entry points; lifecycle registration and access/overlap guards.
 - Catalog, pool and profile parity with original source, malformed data, duplicate journals/names/UUIDs, reserved identifiers, fresh defaults, actor slot requirements and missing/renamed sources.
@@ -51,14 +53,21 @@ Seven added tests cover explicit application preferences, the interface fallback
 
 The browser fixture now has a persistent header/close button, with `app.element` pointing to the complete frame and `_replaceHTML` receiving only the separate content node. Two unit regressions assert header controls remain enabled after navigation and during an async search. The browser mock clicks X after navigation, reopens, then closes during an intentionally pending search; completion does not reopen the window, and the search draft remains on the next open. Inventory/registry/pool behavior is unchanged. These mocks do not constitute a native Foundry test.
 
-## Next DM live test: v0.2.3 close and reopen
+## Bulk regressions
 
-1. Update to v0.2.3 and press Ctrl+F5. Confirm UI v0.2.3 in the header.
-2. Select a test merchant and edit its profile name without saving.
-3. Switch between the three tabs, then click X in the window header.
-4. Reopen the workspace. X should remain usable and the selected merchant/name draft should remain.
+17 domain tests cover all merchants succeeding, no writes when the last actor is stale, a first actor changing during later async preflight, missing/changed sources/catalog, removed actors/protection changes, per-actor stale checks after an earlier completion, write/state/readback failures, partial creation, immutable reviewed random plans/no redraw, no unmanaged deletion, cancel/no writes, unique selection, one-shot attempts and the shared single-actor path. Four workspace tests cover native Apply/result reopening, dirty-draft blocking, Back/no writes and visible partial failure with no blind retry.
 
-No Apply is needed. v0.2.3 is not live-confirmed. Actual import/apply tests remain pending.
+The Chromium native-frame mock now has two merchants. It verifies Back applies nothing, two merchants complete, a second state-save failure preserves the first completion and marks possible partial state, and a second merchant changed after preview aborts with zero writes. Contrast and header-close checks remain covered. All are mock tests, not real Foundry execution.
+
+## Next DM live test: v0.3.0 bulk Restock success only
+
+1. Update to v0.3.0, Ctrl+F5 and confirm UI v0.3.0.
+2. Use two independently initialized test merchants with shops closed. Each should have one correctly linked managed fixed-stock item below its saved target. Do not assume a duplicated Actor has correct item owner flags.
+3. Open Merchants → Bulk merchant operations, select only those two and choose Restock.
+4. Preview selected merchants. Confirm each plan only fills the intended deficit. Back should keep the selection and apply nothing; create a new preview when ready.
+5. Apply reviewed changes. Expect Completed: 2 / Failed: 0 / Skipped: 0. Verify quantities match the preview and protected/unmanaged stock is unchanged.
+
+Stop after this one success test. Failure/stale/rotation live tests follow separately. No bulk live result is claimed. No automatic rollback or retry exists; inspect possible partial failures before creating another preview.
 
 ## Distribution history
 

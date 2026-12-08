@@ -12,6 +12,8 @@ The module now runs handwritten ES modules under `scripts/`. The three root-leve
 | `scripts/domain/profiles.js` | Profile validation against explicit catalogs and pools |
 | `scripts/domain/inventory.js` | Ownership/source linkage, protection, signatures and snapshots |
 | `scripts/domain/planner.js` | Compute additions, updates, removals and notes without world writes |
+| `scripts/domain/stock-operation.js` | Shared immutable stock preparation, source/snapshot validation, one-shot execution and saved-state verification |
+| `scripts/domain/bulk-operation.js` | All-merchant preflight, per-merchant recheck, stop-on-failure and structured result |
 | `scripts/domain/executor.js` | Apply the reviewed single-actor plan and save engine state |
 | `scripts/domain/profile-commands.js` | Profile-edit validation, reclassification/diff planning and metadata save |
 | `scripts/domain/protection-commands.js` | Protection save with stale checks and readback |
@@ -28,7 +30,7 @@ The module now runs handwritten ES modules under `scripts/`. The three root-leve
 
 Catalogs, pools, profiles and inventory accessors are passed explicitly into the domain factories. Importing them does not access Foundry globals. Defaults are recreated per invocation, so changing one tool's local state cannot leak into later calls. The planner retains existing weighted randomness and insertion order; the executor does not draw again.
 
-Persistent flags remain in `world` and schema 1. The executor keeps the original write order: create replacements, update quantities, remove eligible old stock, save state. It retains stale-snapshot, ownership/source, protection, signature and readback checks, and propagates failures to the existing UI error report. No rollback or bulk execution has been introduced.
+Persistent flags remain in `world` and schema 1. The executor keeps the original write order: create replacements, update quantities, remove eligible old stock, save state. It retains stale-snapshot, ownership/source, protection, signature and readback checks, and propagates failures to the existing UI error report. Bulk uses this same executor. No rollback is performed.
 
 ## Deliberate boundaries for this first slice
 
@@ -39,8 +41,8 @@ The merchant loader, pool-manager loader and registry-manager locator have subtl
 ## Next slices
 
 1. Live-check the new workspace with the DM, then improve its usability based on feedback.
-2. Build bulk apply on the stock executor, adding all-actor preflight, per-actor rechecks and explicit completed/partial/skipped reporting. Do not pass a newly drawn plan after confirmation.
-3. Add operation history before scheduling and economy changes.
+2. Live-check bulk Restock on two correctly initialized test merchants, then follow with one failure/stale test at a time.
+3. Add persistent operation history before scheduling and economy changes.
 
 ## Foundry replacement operator
 
@@ -80,3 +82,14 @@ The UI version badge identifies which render code loaded; a test requires it to 
 
 
 The browser fixture must preserve the native boundary: `app.element` is the entire window, while `_replaceHTML` receives only its content. Broad selectors on `app.element` previously disabled the persistent X button, which content re-rendering could not restore. The regression checks header interactivity during/after actions and draft retention across close/reopen. Closing is not a cancellation or rollback of an already-started operation.
+
+
+## Bulk execution contract
+
+`prepareStockOperation` validates a profile and draws once, returning an immutable reviewed plan and frozen source-payload snapshots. It exposes a read-only validator and a one-shot executor. Both workspace single and bulk stock operations use this service and the original stock executor. Source UUID/name/content and merchant identity/type, registry/pool state and inventory snapshots are checked without world writes. After execution, profile/managed/operation metadata is verified by readback.
+
+`createBulkOperation` accepts only unique prepared merchants. Apply is consumed even if preflight fails. Every selected merchant completes asynchronous source validation before any write. All actor snapshots are then checked synchronously; each merchant is validated again immediately before its own execution. Before the first execution, all snapshots are checked once more to catch changes during its async source recheck. A failure stops the loop. Completed actors stay completed; the failed actor is marked possibly partial if any write was attempted; later actors are skipped. No choices are regenerated and no rollback occurs.
+
+The executor's optional `onWrite` callback runs immediately before document create/update/delete and state save. Existing callers default to a no-op. It records attempts, not proof of committed writes, so failed write attempts are conservatively marked possibly partial. Errors before any write are distinguished. Result rows carry ID/name/status/phase/error and planned counts. `Last bulk result` persists in controller memory across tabs/reopening, not in world data or persistent history.
+
+Preparation errors remain visible and disable Apply for the entire selection; users must make a new review after fixing the selection/data. Unsaved profile/protection drafts block their merchant's bulk preview. Cached clean actor drafts are dropped after successful/possibly partial execution so the next inspection reads actual state. Closing a running window is not cancellation; the report is available on reopening. These checks are not a multi-client transaction lock and cannot prevent a different client changing data after the last check.

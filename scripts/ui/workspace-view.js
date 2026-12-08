@@ -15,6 +15,16 @@ const table = (headers, rows) =>
 export function workspaceBody(controller) {
   const state = controller.state;
   try {
+    if (state.showBulkResult && state.bulkResult) {
+      const report = state.bulkResult;
+      return `<section class="av-card"><p class="av-eyebrow">BULK RESULT</p><h2>${report.failed ? 'Bulk stopped at first failure' : 'Bulk complete'}</h2><p>Completed: ${report.completed} · Failed: ${report.failed} · Skipped: ${report.skipped}</p>${table(
+        ['Merchant', 'Result', 'Details'],
+        report.rows.map(
+          (row) =>
+            `<tr><td>${esc(row.name)}</td><td>${row.status === 'completed' ? 'Completed' : row.status === 'failed' ? (row.possiblyPartial ? 'Failed — possibly partial' : 'Failed — no writes attempted') : 'Skipped'}</td><td>${row.status === 'completed' ? `+${row.planned.add} / ~${row.planned.update} / -${row.planned.remove}` : esc(`${row.phase ?? ''}${row.phase ? ' — ' : ''}${row.error}`)}</td></tr>`
+        )
+      )}<p class="av-notes">No automatic rollback. Inspect failed or possibly partial merchants before creating a new preview. This report stays available in this browser session.</p>${button('dismissBulkResult', 'Back to workspace')}</section>`;
+    }
     if (state.export)
       return `<section class="av-card"><h2>${esc(state.export.title)}</h2><textarea aria-label="Export JSON" rows="18" readonly style="width:100%">${esc(JSON.stringify(state.export.data, null, 2))}</textarea>${button('back', 'Back to workspace')}</section>`;
     if (state.review)
@@ -45,7 +55,7 @@ function merchants(controller, catalog, pools, access) {
     .filter((actor) => !actor.isToken && access.isMerchant(actor))
     .sort((a, b) => a.name.localeCompare(b.name));
   const selector = `<label>Merchant<select data-av-select="actor"><option value="">Choose a merchant…</option>${actors.map((actor) => `<option value="${esc(actor.id)}" ${actor.id === state.actorId ? 'selected' : ''}>${esc(actor.name)}</option>`).join('')}</select></label>`;
-  const bulk = `<details class="av-card"><summary>Bulk merchant preview</summary><p>Inspect several saved merchants together. This preview does not apply changes.</p>${actors
+  const bulk = `<details class="av-card"><summary>Bulk merchant operations</summary><p>Select merchants, review the exact plan, then apply. Execution stops after the first failure.</p>${actors
     .filter((a) => a.getFlag(SCOPE, FLAG)?.schema === 1)
     .map(
       (a) =>
@@ -63,7 +73,7 @@ function merchants(controller, catalog, pools, access) {
     )
     .join(
       ''
-    )}</select></label>${button('reviewBulk', 'Preview selected merchants')}</div></details>`;
+    )}</select></label>${button('reviewBulk', 'Preview selected merchants')}${state.bulkResult ? button('viewBulkResult', 'Last bulk result') : ''}</div></details>`;
   if (!state.actorId || !actors.some((actor) => actor.id === state.actorId))
     return `<section class="av-card"><h2>Your merchants</h2>${selector}<p>Select an Item Piles merchant to inspect stock or edit its profile.</p></section>${bulk}`;
   const actor = controller.actor(),
